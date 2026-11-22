@@ -14,10 +14,11 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000
 export const portalApi = createApiClient({ baseUrl: API_URL, withCredentials: false });
 
 /**
- * Customer-help number shown on the connected page. Defaults to the Advotz
- * support line used by the pilot; override per deployment with an env var.
+ * Customer-help line shown on the connected page. Defaults to Advo's support
+ * line; override per deployment with `NEXT_PUBLIC_SUPPORT_PHONE` when the
+ * operator has their own number.
  */
-export const SUPPORT_PHONE = (process.env.NEXT_PUBLIC_SUPPORT_PHONE ?? "+255785114104").trim();
+export const SUPPORT_PHONE = (process.env.NEXT_PUBLIC_SUPPORT_PHONE ?? "+255771887676").trim();
 
 /** `tel:` target — digits plus an optional leading `+`. */
 export const SUPPORT_TEL = `tel:${SUPPORT_PHONE.replace(/[^\d+]/g, "")}`;

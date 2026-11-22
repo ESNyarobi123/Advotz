@@ -6,6 +6,7 @@ import { ShieldCheck, Radio, Phone, Mail, MapPin, CheckCircle2 } from "lucide-re
 import { useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@advo/i18n";
 import { Container, cx } from "./ui";
+import { CONTACT } from "./contact";
 
 const PRODUCT_LINKS: Array<{ key: MessageKey; href: string }> = [
   { key: "marketing.footer.products.portal", href: "/features#captive-portal" },
@@ -86,15 +87,19 @@ export function MarketingFooter() {
             <ul className="mt-4 space-y-3 text-sm text-white/65">
               <li className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 size-4 shrink-0 text-[#FBA102]" aria-hidden="true" />
-                <span>Dar es Salaam, Tanzania</span>
+                <span>{CONTACT.location}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone className="size-4 shrink-0 text-[#FBA102]" aria-hidden="true" />
-                <span>+255 700 000 000</span>
+                <a href={CONTACT.tel} className="transition-colors hover:text-white">
+                  {CONTACT.phone}
+                </a>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="size-4 shrink-0 text-[#FBA102]" aria-hidden="true" />
-                <span>info@advowifi.com</span>
+                <a href={`mailto:${CONTACT.email}`} className="transition-colors hover:text-white">
+                  {CONTACT.email}
+                </a>
               </li>
               <li className="pt-1">
                 <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-950/60 px-3 py-1.5 text-xs text-emerald-400">

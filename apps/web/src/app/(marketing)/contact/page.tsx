@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Phone, Mail, MapPin, CheckCircle2, MessageSquare, ArrowRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { CONTACT, whatsappHref } from "@/features/marketing/contact";
 
 export default function ContactPage() {
   const { t } = useI18n();
@@ -69,7 +70,20 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <div className="font-bold text-xs text-[#526174] uppercase">{t("marketing.contact.details.phone")}</div>
-                    <div className="font-semibold mt-0.5">+255 700 000 000</div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <a href={CONTACT.tel} className="font-semibold hover:underline">
+                        {CONTACT.phone}
+                      </a>
+                      <a
+                        href={whatsappHref("Hello Advo TZ, I would like to know more about your WiFi packages.")}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        WhatsApp
+                      </a>
+                    </div>
                     <div className="text-xs text-[#526174]">{t("marketing.contact.details.hours")}</div>
                   </div>
                 </div>
@@ -80,7 +94,9 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <div className="font-bold text-xs text-[#526174] uppercase">{t("marketing.contact.details.email")}</div>
-                    <div className="font-semibold mt-0.5">info@advowifi.com</div>
+                    <a href={`mailto:${CONTACT.email}`} className="font-semibold mt-0.5 block hover:underline">
+                      {CONTACT.email}
+                    </a>
                     <div className="text-xs text-[#526174]">{t("marketing.contact.details.emailResponse")}</div>
                   </div>
                 </div>
