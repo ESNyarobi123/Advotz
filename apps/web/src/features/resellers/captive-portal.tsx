@@ -31,6 +31,7 @@ import {
   type PortalCardLayout,
 } from "@advo/ui";
 import { Field, PageHero, ResourceView, SectionHeader } from "@/features/common/components";
+import { ReasonDialog } from "@/features/common/reason-dialog";
 import { BackgroundUploader, LogoUploader } from "./logo-uploader";
 import { api, errorDetails, type ErrorDetail } from "@/lib/api";
 import { useSiteScope } from "@/features/resellers/site-scope";
@@ -1605,18 +1606,29 @@ type PromotionRow = {
   location: string;
   description: string;
   offer: string;
-  state: "NEW" | "CONTACTED" | "WON" | "DECLINED";
+  state: "NEW" | "CONTACTED" | "COMPLETED" | "REJECTED" | "VOID";
+  reason: string | null;
+  resolvedAt: string | null;
   createdAt: string;
 };
 
-const PROMOTION_STATES = ["NEW", "CONTACTED", "WON", "DECLINED"] as const;
+const PROMOTION_STATES = ["NEW", "CONTACTED", "COMPLETED", "REJECTED", "VOID"] as const;
+/** States that close a lead; these require a reason. */
+const PROMOTION_REASON_STATES = ["REJECTED", "VOID"] as const;
 
 function PromotionRequestsTab({ siteId }: { siteId: string }) {
   const { t } = useI18n();
   const requests = useResource<PromotionRow[]>("/reseller/promotions");
+  const [reasonTarget, setReasonTarget] = useState<{
+    state: "REJECTED" | "VOID";
+    promotionId: string;
+  } | null>(null);
   const update = useAction(
-    async (promotionId: string, state: PromotionRow["state"]) => {
-      await api.post(`/reseller/promotions/${promotionId}/state`, { state });
+    async (promotionId: string, state: PromotionRow["state"], reason?: string) => {
+      await api.post(`/reseller/promotions/${promotionId}/state`, {
+        state,
+        ...(reason ? { reason } : {}),
+      });
     },
     async () => {
       await requests.reload();
@@ -1651,6 +1663,12 @@ function PromotionRequestsTab({ siteId }: { siteId: string }) {
               <p className="mt-1 text-[11px] text-advo-muted">{row.location}</p>
               <p className="mt-1 text-[11px] text-advo-text">{row.description}</p>
               <p className="mt-0.5 text-[11px] font-semibold text-advo-muted">{row.offer}</p>
+              {row.reason ? (
+                <p className="mt-1.5 rounded-lg border border-advo-border bg-advo-surface-soft/60 px-2.5 py-1.5 text-[11px] text-advo-muted">
+                  <span className="font-bold text-advo-text">{t("reseller.portal.promotions.reason")}: </span>
+                  {row.reason}
+                </p>
+              ) : null}
               <div className="mt-2 flex flex-wrap items-center gap-1">
                 <span className="text-[10px] text-advo-muted">
                   {t("reseller.portal.promotions.col.received")}: {formatDateTime(row.createdAt)}
@@ -1663,7 +1681,11 @@ function PromotionRequestsTab({ siteId }: { siteId: string }) {
                       }`}
                       disabled={update.pending || row.state === state}
                       key={state}
-                      onClick={() => void update.run(row.id, state)}
+                      onClick={() =>
+                        (PROMOTION_REASON_STATES as readonly string[]).includes(state)
+                          ? setReasonTarget({ state: state as "REJECTED" | "VOID", promotionId: row.id })
+                          : void update.run(row.id, state)
+                      }
                       type="button"
                     >
                       {t(`reseller.portal.promotions.state.${state}`)}
@@ -1675,6 +1697,33 @@ function PromotionRequestsTab({ siteId }: { siteId: string }) {
           ))}
         </ul>
       )}
+
+      <ReasonDialog
+        labels={{
+          title:
+            reasonTarget?.state === "REJECTED"
+              ? t("reseller.portal.promotions.dialog.rejectTitle")
+              : t("reseller.portal.promotions.dialog.voidTitle"),
+          reasonLabel: t("reseller.portal.promotions.dialog.reason"),
+          reasonPlaceholder: t("reseller.portal.promotions.dialog.reasonPlaceholder"),
+          reasonHint: t("reseller.portal.promotions.dialog.reasonHint"),
+          tooShort: t("admin.plans.dialog.reasonTooShort"),
+          cancel: t("admin.plans.dialog.cancel"),
+          confirm: t("admin.plans.dialog.confirm"),
+        }}
+        open={reasonTarget !== null}
+        tone="danger"
+        onClose={() => setReasonTarget(null)}
+        onSubmit={async (reason) => {
+          if (!reasonTarget) return;
+          // Direct call so a failure keeps the dialog open with the error inline.
+          await api.post(`/reseller/promotions/${reasonTarget.promotionId}/state`, {
+            state: reasonTarget.state,
+            reason,
+          });
+          await requests.reload();
+        }}
+      />
     </Card>
   );
 }

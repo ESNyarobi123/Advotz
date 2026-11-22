@@ -47,7 +47,7 @@ import {
   WithdrawalState,
 } from "@advo/db";
 import { z } from "zod";
-import { adCampaignInputSchema, adCampaignStatusSchema } from "@advo/contracts";
+import { adCampaignInputSchema, adCampaignStatusSchema, promotionRequestStateInputSchema } from "@advo/contracts";
 import { badRequest, notFound } from "../../common/errors.js";
 import { CurrentUser, Roles, RolesGuard, SessionAuthGuard, type RequestActor } from "../../common/guards/session.guard.js";
 import { IMPERSONATION_COOKIE } from "../../common/guards/session.guard.js";
@@ -79,7 +79,9 @@ import {
   deletePlatformListing,
   bulkPlatformListings,
   listAdminListings,
+  listAdminPromotionRequests,
   setPlatformListingActive,
+  updateAdminPromotionRequestState,
   updatePlatformListing,
 } from "../platform/listings.service.js";
 import {
@@ -140,6 +142,11 @@ const listingBulkSchema = z.object({
   action: z.enum(["activate", "deactivate", "delete"]),
 });
 const listingActiveSchema = z.object({ active: z.boolean() });
+const promotionFiltersSchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  state: z.enum(["NEW", "CONTACTED", "COMPLETED", "REJECTED", "VOID"]).optional(),
+  take: z.coerce.number().int().min(1).max(500).optional(),
+});
 /** A page size from the query string, clamped so a hand-written URL cannot ask for everything. */
 const pageSize = (value: string | undefined) => {
   const parsed = Number(value);
@@ -396,6 +403,21 @@ export class AdminController {
   @Delete("campaigns/:id")
   endCampaign(@CurrentUser() a: RequestActor, @Param("id") campaignId: string, @Body() body: unknown) {
     return deleteCampaign(a.id, id(campaignId), parse(reasonSchema, body).reason);
+  }
+
+  // ── Customer promotion requests (guest-portal leads, across all resellers) ──
+  @Get("promotions")
+  promotions(@Query() query: Record<string, string | undefined>) {
+    return listAdminPromotionRequests(parse(promotionFiltersSchema, query));
+  }
+
+  @Post("promotions/:id/state")
+  promotionState(@CurrentUser() a: RequestActor, @Param("id") promotionId: string, @Body() body: unknown) {
+    const input = parse(promotionRequestStateInputSchema, body);
+    return updateAdminPromotionRequestState(a.id, id(promotionId), {
+      state: input.state,
+      reason: input.reason,
+    });
   }
 
   // ── Controllers & network ──

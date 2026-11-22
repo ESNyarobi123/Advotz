@@ -20,6 +20,7 @@ import {
   FEATURE_LOCKED_BY_PLAN,
   payoutDestinationInputSchema,
   packageStatusInputSchema,
+  promotionRequestStateInputSchema,
   renameSchema,
   siteInputSchema,
   sitePortalPreferenceInputSchema,
@@ -137,9 +138,6 @@ const invoiceQuerySchema = z.object({
 });
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(300) });
 const codeSchema = z.object({ code: z.string().regex(/^\d{6}$/) });
-const promotionStateSchema = z.object({
-  state: z.enum(["NEW", "CONTACTED", "WON", "DECLINED"]),
-});
 
 function beneficiary(actor: RequestActor): Beneficiary {
   return { type: "RESELLER", id: requireResellerId(actor), userId: actor.id };
@@ -400,11 +398,12 @@ export class ResellerController {
     @Param("id") promotionId: string,
     @Body() body: unknown,
   ) {
-    return updatePromotionRequestState(
-      requireResellerId(a),
-      id(promotionId),
-      parse(promotionStateSchema, body).state,
-    );
+    const input = parse(promotionRequestStateInputSchema, body);
+    return updatePromotionRequestState(requireResellerId(a), id(promotionId), {
+      state: input.state,
+      reason: input.reason,
+      actorUserId: a.id,
+    });
   }
 
   @Post("device-claims")

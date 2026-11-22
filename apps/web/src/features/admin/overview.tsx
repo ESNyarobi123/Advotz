@@ -23,6 +23,7 @@ import {
   Cpu,
   Gauge,
   History,
+  Megaphone,
   Receipt,
   ShieldAlert,
   TriangleAlert,
@@ -53,7 +54,7 @@ type AdminOverview = {
   subscriptions: { active: number; trialing: number };
   wifiSalesToday: { count: number; amountTzs: string };
   subscriptionRevenueToday: { count: number; amountTzs: string };
-  queues: { pendingDeviceClaims: number; pendingWithdrawals: number; paymentsNeedingReview: number; quarantinedWebhooks: number };
+  queues: { pendingDeviceClaims: number; pendingWithdrawals: number; paymentsNeedingReview: number; quarantinedWebhooks: number; newPromotionRequests: number };
   controllers: Array<{ id: string; name: string; mode: string; healthStatus: string | null; lastHealthAt: string | null }>;
   outbox: { pending: number; dead: number };
 };
@@ -211,6 +212,15 @@ function OverviewBody({ o, orders, audit }: { o: AdminOverview; orders: AdminOrd
       hint: t("admin.overview.attention.claimsHint"),
       icon: <Cpu />,
       tone: "warning",
+    },
+    {
+      id: "promotions",
+      count: o.queues.newPromotionRequests,
+      href: "/admin/promotions",
+      label: t("admin.overview.attention.promotions"),
+      hint: t("admin.overview.attention.promotionsHint"),
+      icon: <Megaphone />,
+      tone: "accent",
     },
     {
       id: "withdrawals",

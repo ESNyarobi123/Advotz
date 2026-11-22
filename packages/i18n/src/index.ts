@@ -159,6 +159,7 @@ const baseEn = {
   "nav.listings": "Our Explore",
   "nav.hotspots": "Our Hotspots",
   "nav.campaigns": "Ad campaigns",
+  "nav.promotionRequests": "Promotion requests",
 
   // ── Session shell ────────────────────────────────────────────────────────
   "shell.sessionFailed": "Could not load your session: {reason}",
@@ -1232,6 +1233,7 @@ const baseSw: Record<BaseMessageKey, string> = {
   "nav.listings": "Explore Yetu",
   "nav.hotspots": "Hotspots Zetu",
   "nav.campaigns": "Kampeni za matangazo",
+  "nav.promotionRequests": "Maombi ya matangazo",
 
   "shell.sessionFailed": "Imeshindwa kupakia kipindi chako: {reason}",
   "shell.status.active": "Hai",

@@ -540,6 +540,7 @@ export async function adminOverview() {
     controllers,
     outbox,
     quarantined,
+    newPromotionRequests,
   ] = await Promise.all([
     prisma.reseller.groupBy({ by: ["status"], _count: true }),
     prisma.agent.count({ where: { status: "ACTIVE" } }),
@@ -565,6 +566,7 @@ export async function adminOverview() {
     }),
     outboxStats(),
     prisma.webhookInboxEvent.count({ where: { state: "QUARANTINED" } }),
+    prisma.promotionRequest.count({ where: { state: "NEW" } }),
   ]);
   return {
     resellers: Object.fromEntries(resellers.map((r) => [r.status, r._count])),
@@ -580,6 +582,7 @@ export async function adminOverview() {
       pendingWithdrawals,
       paymentsNeedingReview: needsReview,
       quarantinedWebhooks: quarantined,
+      newPromotionRequests,
     },
     controllers,
     outbox,

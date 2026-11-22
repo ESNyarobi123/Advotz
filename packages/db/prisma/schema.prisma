@@ -1653,8 +1653,9 @@ model PublicHotspot {
 enum PromotionRequestState {
   NEW
   CONTACTED
-  WON
-  DECLINED
+  COMPLETED
+  REJECTED
+  VOID
 }
 
 /**
@@ -1677,6 +1678,11 @@ model PromotionRequest {
   description   String
   offer         String
   state         PromotionRequestState @default(NEW)
+  /// Why a terminal state was chosen; required for `REJECTED` and `VOID`.
+  reason        String?
+  /// When the lead was resolved, and by whom (admin or reseller user).
+  resolvedAt    DateTime?
+  resolvedByUserId String?            @db.Uuid
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
 
@@ -1685,6 +1691,7 @@ model PromotionRequest {
 
   @@index([siteId, state, createdAt])
   @@index([resellerId, createdAt])
+  @@index([state, createdAt])
 }
 
 enum AdCampaignStatus {

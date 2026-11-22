@@ -618,11 +618,9 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
     });
     expect(lead!.priceTzs).toBe(18_000n);
 
-    const updated = await updatePromotionRequestState(
-      A.resellerId,
-      lead!.id,
-      "CONTACTED",
-    );
+    const updated = await updatePromotionRequestState(A.resellerId, lead!.id, {
+      state: "CONTACTED",
+    });
     expect(updated.state).toBe("CONTACTED");
 
     // A reseller only ever sees their own leads.

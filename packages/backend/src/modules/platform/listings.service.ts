@@ -208,8 +208,102 @@ export async function listPromotionRequests(resellerId: string, state?: Promotio
   });
 }
 
-export async function updatePromotionRequestState(resellerId: string, id: string, state: PromotionRequestState) {
+/** Terminal states close a lead and carry the reason + resolution stamp. */
+const TERMINAL_PROMOTION_STATES: PromotionRequestState[] = ["COMPLETED", "REJECTED", "VOID"];
+
+/** Writes a state change, stamping resolution only for terminal states. */
+function promotionStateData(
+  state: PromotionRequestState,
+  input: { reason?: string; actorUserId?: string },
+): Prisma.PromotionRequestUpdateInput {
+  const terminal = TERMINAL_PROMOTION_STATES.includes(state);
+  if (!terminal) {
+    return { state, reason: null, resolvedAt: null, resolvedByUserId: null };
+  }
+  return {
+    state,
+    resolvedAt: new Date(),
+    resolvedByUserId: input.actorUserId ?? null,
+    reason: input.reason?.trim() || null,
+  };
+}
+
+export async function updatePromotionRequestState(
+  resellerId: string,
+  id: string,
+  input: { state: PromotionRequestState; reason?: string; actorUserId?: string },
+) {
   const existing = await prisma.promotionRequest.findFirst({ where: { id, resellerId } });
   if (!existing) notFound("Promotion request not found");
-  return prisma.promotionRequest.update({ where: { id }, data: { state } });
+  return prisma.promotionRequest.update({
+    where: { id },
+    data: promotionStateData(input.state, input),
+  });
+}
+
+/** Admin can also close a lead (e.g. void spam that a reseller never acts on). */
+export async function updateAdminPromotionRequestState(
+  adminUserId: string,
+  id: string,
+  input: { state: PromotionRequestState; reason?: string },
+) {
+  const existing = await prisma.promotionRequest.findUnique({ where: { id } });
+  if (!existing) notFound("Promotion request not found");
+  return prisma.promotionRequest.update({
+    where: { id },
+    data: promotionStateData(input.state, { reason: input.reason, actorUserId: adminUserId }),
+  });
+}
+
+export type AdminPromotionFilters = {
+  q?: string;
+  state?: PromotionRequestState;
+  take?: number;
+};
+
+/**
+ * The Admin board: every lead across every reseller, searchable and filterable,
+ * with the per-state counts the filter chips display.
+ */
+export async function listAdminPromotionRequests(filters: AdminPromotionFilters = {}) {
+  const search = filters.q?.trim();
+  const where: Prisma.PromotionRequestWhereInput = {
+    ...(filters.state ? { state: filters.state } : {}),
+    ...(search
+      ? {
+          OR: [
+            { business: { contains: search, mode: "insensitive" } },
+            { fullName: { contains: search, mode: "insensitive" } },
+            { mobile: { contains: search, mode: "insensitive" } },
+            { location: { contains: search, mode: "insensitive" } },
+            { offer: { contains: search, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+
+  const [items, byState] = await Promise.all([
+    prisma.promotionRequest.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: filters.take ?? 500,
+      include: {
+        reseller: { select: { businessName: true } },
+        site: { select: { name: true } },
+      },
+    }),
+    prisma.promotionRequest.groupBy({ by: ["state"], _count: { _all: true } }),
+  ]);
+
+  const counts: Record<string, number> = {};
+  for (const row of byState) counts[row.state] = row._count._all;
+
+  return {
+    items,
+    total: items.length,
+    counts: {
+      all: byState.reduce((sum, row) => sum + row._count._all, 0),
+      states: counts,
+    },
+  };
 }

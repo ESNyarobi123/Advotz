@@ -641,6 +641,39 @@ export const promotionRequestInputSchema = z.object({
 export type PromotionRequestInput = z.infer<typeof promotionRequestInputSchema>;
 
 /**
+ * A customer promotion-request lead's lifecycle.
+ *
+ * `NEW` means the lead just arrived; `CONTACTED` means the reseller reached out
+ * and is working it; the terminal states are `COMPLETED` (paid and delivered),
+ * `REJECTED` (the lead failed) and `VOID` (invalid, spam or cancelled). A reason
+ * is required to close a lead into `REJECTED` or `VOID` so the Admin overview
+ * can show *why* something did not convert.
+ */
+export const PROMOTION_REQUEST_STATES = ["NEW", "CONTACTED", "COMPLETED", "REJECTED", "VOID"] as const;
+export type PromotionRequestState = (typeof PROMOTION_REQUEST_STATES)[number];
+export const promotionRequestStateSchema = z.enum(PROMOTION_REQUEST_STATES);
+
+/** States that resolve a lead; anything else is still open. */
+export const PROMOTION_TERMINAL_STATES = ["COMPLETED", "REJECTED", "VOID"] as const;
+
+export const promotionRequestStateInputSchema = z
+  .object({
+    state: promotionRequestStateSchema,
+    reason: z.string().trim().min(3).max(300).optional(),
+  })
+  .refine(
+    (value) =>
+      !(PROMOTION_TERMINAL_STATES as readonly string[]).includes(value.state) ||
+      Boolean(value.reason && value.reason.trim().length >= 3),
+    {
+      message: "A reason is required to reject or void a request",
+      path: ["reason"],
+    },
+  );
+
+export type PromotionRequestStateInput = z.infer<typeof promotionRequestStateInputSchema>;
+
+/**
  * Guest Explore feed. Jobs and opportunities are a recruitment feed; local
  * events and holidays share the same row shape so one admin screen (and one AI
  * feed) can manage everything the portal's Explore menu shows.

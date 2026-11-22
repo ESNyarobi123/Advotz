@@ -48,6 +48,8 @@ export const adminScreensEn = {
   "admin.overview.attention.webhooksHint": "Quarantined",
   "admin.overview.attention.dead": "Failed events",
   "admin.overview.attention.deadHint": "Exceeded retries",
+  "admin.overview.attention.promotions": "Promotion requests",
+  "admin.overview.attention.promotionsHint": "New customer ad leads",
 
   // ── Overview · revenue trend ─────────────────────────────────────────────
   "admin.overview.revenue.title": "Revenue trend",
@@ -784,6 +786,43 @@ export const adminScreensEn = {
   "admin.campaigns.form.siteIds": "Site ids (optional)",
   "admin.campaigns.form.startsAt": "Starts",
   "admin.campaigns.form.endsAt": "Ends",
+
+  // ── Promotion requests · admin overview ──────────────────────────────────
+  "admin.promotions.eyebrow": "Guest portal · Advertising leads",
+  "admin.promotions.title": "Promotion requests",
+  "admin.promotions.description":
+    "Advertising requests from customers, routed to their reseller. See which converted into a paid banner, which failed, and why.",
+  "admin.promotions.state.NEW": "New",
+  "admin.promotions.state.CONTACTED": "Contacted",
+  "admin.promotions.state.COMPLETED": "Completed",
+  "admin.promotions.state.REJECTED": "Rejected",
+  "admin.promotions.state.VOID": "Void",
+  "admin.promotions.kpi.hint.NEW": "Awaiting the reseller",
+  "admin.promotions.kpi.hint.CONTACTED": "Reseller reached out",
+  "admin.promotions.kpi.hint.COMPLETED": "Customer paid",
+  "admin.promotions.kpi.hint.REJECTED": "Did not convert",
+  "admin.promotions.kpi.hint.VOID": "Invalid or cancelled",
+  "admin.promotions.search.title": "Find a request",
+  "admin.promotions.search.label": "Search requests",
+  "admin.promotions.search.placeholder": "Search business, contact, location or offer",
+  "admin.promotions.filter.label": "Filter by status",
+  "admin.promotions.filter.all": "All statuses",
+  "admin.promotions.emptyNone": "No promotion requests yet.",
+  "admin.promotions.empty": "No requests match this filter.",
+  "admin.promotions.emptyHint":
+    "When a customer asks to advertise on a reseller's portal, the lead appears here.",
+  "admin.promotions.received": "Received",
+  "admin.promotions.reason": "Reason",
+  "admin.promotions.action.contacted": "Mark contacted",
+  "admin.promotions.action.completed": "Mark completed",
+  "admin.promotions.action.rejected": "Reject",
+  "admin.promotions.action.void": "Void",
+  "admin.promotions.dialog.rejectTitle": "Reject “{name}”",
+  "admin.promotions.dialog.voidTitle": "Void “{name}”",
+  "admin.promotions.dialog.reason": "Reason",
+  "admin.promotions.dialog.reasonPlaceholder": "Why is this request being closed?",
+  "admin.promotions.dialog.reasonHint":
+    "The reason is recorded so the overview shows why this lead did not convert.",
 
   // ── Plans · list ─────────────────────────────────────────────────────────
   "admin.plans.eyebrow": "Platform · Plans",
@@ -3015,6 +3054,8 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.overview.attention.webhooksHint": "Zimetengwa",
   "admin.overview.attention.dead": "Matukio yaliyoshindikana",
   "admin.overview.attention.deadHint": "Yamezidi majaribio",
+  "admin.overview.attention.promotions": "Maombi ya matangazo",
+  "admin.overview.attention.promotionsHint": "Maombi mapya ya matangazo ya wateja",
 
   "admin.overview.revenue.title": "Mwenendo wa Mapato",
   "admin.overview.revenue.description":
@@ -3760,6 +3801,43 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.campaigns.form.siteIds": "Vitambulisho vya tovuti (si lazima)",
   "admin.campaigns.form.startsAt": "Huanza",
   "admin.campaigns.form.endsAt": "Huisha",
+
+  // ── Promotion requests · admin overview ──────────────────────────────────
+  "admin.promotions.eyebrow": "Portal ya mgeni · Maombi ya matangazo",
+  "admin.promotions.title": "Maombi ya matangazo",
+  "admin.promotions.description":
+    "Maombi ya matangazo kutoka kwa wateja, yanayoelekezwa kwa wauzaji wao. Ona yaliyofanikiwa kuwa bango lililolipwa, yaliyoshindikana, na kwa nini.",
+  "admin.promotions.state.NEW": "Mpya",
+  "admin.promotions.state.CONTACTED": "Imewasiliana",
+  "admin.promotions.state.COMPLETED": "Imekamilika",
+  "admin.promotions.state.REJECTED": "Imekataliwa",
+  "admin.promotions.state.VOID": "Batili",
+  "admin.promotions.kpi.hint.NEW": "Inasubiri muuzaji",
+  "admin.promotions.kpi.hint.CONTACTED": "Muuzaji amewasiliana",
+  "admin.promotions.kpi.hint.COMPLETED": "Mteja amelipa",
+  "admin.promotions.kpi.hint.REJECTED": "Haijafanikiwa",
+  "admin.promotions.kpi.hint.VOID": "Batili au imeghairiwa",
+  "admin.promotions.search.title": "Tafuta ombi",
+  "admin.promotions.search.label": "Tafuta maombi",
+  "admin.promotions.search.placeholder": "Tafuta biashara, mawasiliano, eneo au ofa",
+  "admin.promotions.filter.label": "Chuja kwa hali",
+  "admin.promotions.filter.all": "Hali zote",
+  "admin.promotions.emptyNone": "Hakuna maombi ya matangazo bado.",
+  "admin.promotions.empty": "Hakuna maombi yanayolingana na chujio hili.",
+  "admin.promotions.emptyHint":
+    "Mteja anapoomba kutangaza kwenye portal ya muuzaji, ombi linaonekana hapa.",
+  "admin.promotions.received": "Imepokelewa",
+  "admin.promotions.reason": "Sababu",
+  "admin.promotions.action.contacted": "Weka imewasiliana",
+  "admin.promotions.action.completed": "Weka imekamilika",
+  "admin.promotions.action.rejected": "Kataa",
+  "admin.promotions.action.void": "Batilisha",
+  "admin.promotions.dialog.rejectTitle": "Kataa “{name}”",
+  "admin.promotions.dialog.voidTitle": "Batilisha “{name}”",
+  "admin.promotions.dialog.reason": "Sababu",
+  "admin.promotions.dialog.reasonPlaceholder": "Kwa nini ombi hili linafungwa?",
+  "admin.promotions.dialog.reasonHint":
+    "Sababu inahifadhiwa ili muhtasari uonyeshe kwa nini ombi hili halikufanikiwa.",
 
   // ── Plans · list ─────────────────────────────────────────────────────────
   "admin.plans.eyebrow": "Jukwaa · Mipango",
