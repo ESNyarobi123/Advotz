@@ -3,6 +3,7 @@
 import {
   PORTAL_CONTENT_STARTER,
   type DeliveredAdCampaign,
+  type DeliveredBannerSlot,
   type EffectivePortalConfig,
   type PortalAdvert,
   type PortalContent,
@@ -45,15 +46,36 @@ const isPlaceholder = (advert: PortalAdvert) =>
  * a real guest never sees "your business, seen here" once something has been
  * published.
  */
+function slideOf(campaign: DeliveredAdCampaign): PortalAdvertSlide {
+  return {
+    title: campaign.creative.title,
+    copy: campaign.creative.description,
+    color:
+      campaign.creative.theme === "tech"
+        ? "#0f766e"
+        : campaign.creative.theme === "style"
+          ? "#7c3aed"
+          : "#b45309",
+    imageUrl: campaign.creative.imageUrl,
+    business: campaign.creative.business,
+    phone: campaign.creative.phone,
+    url: campaign.creative.url,
+    cta: campaign.creative.cta,
+  };
+}
+
 export function HomeBanner({
   content,
   config,
   campaigns,
+  bannerSlots,
   isPreview,
 }: {
   content?: PortalContent;
   config?: EffectivePortalConfig | null;
   campaigns?: DeliveredAdCampaign[];
+  /** Seven reserved positions when this hotspot sells banner inventory. */
+  bannerSlots?: DeliveredBannerSlot[] | null;
   isPreview?: boolean;
 }) {
   const { t } = useLocale();
@@ -64,21 +86,12 @@ export function HomeBanner({
   /* Admin campaigns eligible for the top banner placement */
   const campaignSlides: PortalAdvertSlide[] = (campaigns ?? [])
     .filter((c) => c.placement === "ads.banner" || !c.placement)
-    .map((c) => ({
-      title: c.creative.title,
-      copy: c.creative.description,
-      color:
-        c.creative.theme === "tech"
-          ? "#0f766e"
-          : c.creative.theme === "style"
-            ? "#7c3aed"
-            : "#b45309",
-      imageUrl: c.creative.imageUrl,
-      business: c.creative.business,
-      phone: c.creative.phone,
-      url: c.creative.url,
-      cta: c.creative.cta,
-    }));
+    .map(slideOf);
+
+  /* Reserved positions in order; unsold positions are skipped. */
+  const slotSlides: PortalAdvertSlide[] = [...(bannerSlots ?? [])]
+    .sort((a, b) => a.position - b.position)
+    .flatMap((slot) => (slot.campaign ? [slideOf(slot.campaign)] : []));
 
   /** The site's own adverts, minus the cards it was created with. */
   const siteSlides: PortalAdvertSlide[] = siteAdverts
@@ -94,10 +107,16 @@ export function HomeBanner({
       cta: a.cta,
     }));
 
-  // A campaign owns the banner: it is platform-controlled creative, so the
-  // reseller's cards wait rather than compete for the same rotation.
-  const allSlides: PortalAdvertSlide[] =
-    campaignSlides.length > 0 ? campaignSlides : siteSlides;
+  // With reserved inventory, sold positions come first (by position) and the
+  // reseller's own cards fill the internal seventh position. Without inventory,
+  // a site-wide campaign still owns the banner as before.
+  const allSlides: PortalAdvertSlide[] = bannerSlots
+    ? slotSlides.length > 0
+      ? [...slotSlides, ...siteSlides]
+      : siteSlides
+    : campaignSlides.length > 0
+      ? campaignSlides
+      : siteSlides;
 
   const bannerVisible =
     previewAppearance?.visibility?.banner !== undefined

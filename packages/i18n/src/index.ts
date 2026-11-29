@@ -163,6 +163,7 @@ const baseEn = {
   "nav.campaigns": "Ad campaigns",
   "nav.adsPricing": "Pricing & discounts",
   "nav.advertisers": "Advertisers",
+  "nav.bannerInventory": "Banner inventory",
   "nav.promotionRequests": "Promotion requests",
 
   // ── Session shell ────────────────────────────────────────────────────────
@@ -1241,6 +1242,7 @@ const baseSw: Record<BaseMessageKey, string> = {
   "nav.campaigns": "Kampeni za matangazo",
   "nav.adsPricing": "Bei & punguzo",
   "nav.advertisers": "Watangazaji",
+  "nav.bannerInventory": "Nafasi za mabango",
   "nav.promotionRequests": "Maombi ya matangazo",
 
   "shell.sessionFailed": "Imeshindwa kupakia kipindi chako: {reason}",

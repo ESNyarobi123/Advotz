@@ -1361,6 +1361,46 @@ export const adminScreensEn = {
   "admin.campaigns.payment.methodName.BANK_TRANSFER": "Bank transfer",
   "admin.campaigns.payment.methodName.OTHER": "Other",
 
+  // ── Ads manager · banner inventory ───────────────────────────────────────
+  "admin.bannerInventory.eyebrow": "Advertising · Inventory",
+  "admin.bannerInventory.title": "Captive-portal banner inventory",
+  "admin.bannerInventory.description":
+    "Six positions per hotspot are sold; the seventh is Advo's own rotation. A position can only be reserved once for a given period.",
+  "admin.bannerInventory.site": "Hotspot",
+  "admin.bannerInventory.legend":
+    "Reserved campaigns appear on the guest banner in position order.",
+  "admin.bannerInventory.free": "Available",
+  "admin.bannerInventory.reservedCount": "{count} reservation(s)",
+  "admin.bannerInventory.position": "Banner {position}",
+  "admin.bannerInventory.internalTitle": "Banner {position} — Advo",
+  "admin.bannerInventory.internalHint": "Advo's own rotation; not sold.",
+  "admin.bannerInventory.internal": "Internal",
+  "admin.bannerInventory.reserve": "Reserve",
+  "admin.bannerInventory.release": "Release",
+  "admin.bannerInventory.released": "Reservation released.",
+  "admin.bannerInventory.releaseTitle": "Release banner reservation",
+  "admin.bannerInventory.releaseNote":
+    "The position becomes available for that period again.",
+  "admin.bannerInventory.releaseReason": "Reason",
+  "admin.bannerInventory.releaseReasonPlaceholder":
+    "Why the reservation is released",
+  "admin.bannerInventory.tooShort": "Give a reason of at least 3 characters.",
+  "admin.bannerInventory.form.title": "Reserve banner {position} — {site}",
+  "admin.bannerInventory.form.description":
+    "The campaign's own dates still apply; the reservation must sit inside them.",
+  "admin.bannerInventory.form.campaign": "Campaign",
+  "admin.bannerInventory.form.startsAt": "Starts",
+  "admin.bannerInventory.form.endsAt": "Ends",
+  "admin.bannerInventory.form.error.required":
+    "Choose a campaign and both dates.",
+  "admin.bannerInventory.form.cancel": "Cancel",
+  "admin.bannerInventory.form.submit": "Reserve position",
+  "admin.bannerInventory.form.success":
+    "Banner {position} reserved at {site}.",
+  "admin.bannerInventory.state.RESERVED": "Reserved",
+  "admin.bannerInventory.state.ACTIVE": "Active",
+  "admin.bannerInventory.state.RELEASED": "Released",
+
   // ── Plans · version migrations ───────────────────────────────────────────
   "admin.plans.migration.action": "Migrate subscribers",
   "admin.plans.migration.title": "Move subscribers onto {plan}",
@@ -4683,6 +4723,46 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.campaigns.payment.methodName.MOBILE_MONEY": "Pesa za simu",
   "admin.campaigns.payment.methodName.BANK_TRANSFER": "Benki",
   "admin.campaigns.payment.methodName.OTHER": "Nyingine",
+
+  // ── Ads manager · banner inventory ───────────────────────────────────────
+  "admin.bannerInventory.eyebrow": "Matangazo · Nafasi",
+  "admin.bannerInventory.title": "Nafasi za mabango kwenye lango",
+  "admin.bannerInventory.description":
+    "Nafasi sita kwa kila hotspot zinauzwa; ya saba ni mzunguko wa Advo. Nafasi moja haiwezi kuhifadhiwa mara mbili kwa kipindi kimoja.",
+  "admin.bannerInventory.site": "Hotspot",
+  "admin.bannerInventory.legend":
+    "Kampeni zilizohifadhiwa huonekana kwenye bango la mgeni kwa mpangilio wa nafasi.",
+  "admin.bannerInventory.free": "Inapatikana",
+  "admin.bannerInventory.reservedCount": "Uhifadhi {count}",
+  "admin.bannerInventory.position": "Bango {position}",
+  "admin.bannerInventory.internalTitle": "Bango {position} — Advo",
+  "admin.bannerInventory.internalHint": "Mzunguko wa Advo; halizwi.",
+  "admin.bannerInventory.internal": "Ya ndani",
+  "admin.bannerInventory.reserve": "Hifadhi",
+  "admin.bannerInventory.release": "Achilia",
+  "admin.bannerInventory.released": "Uhifadhi umeachiliwa.",
+  "admin.bannerInventory.releaseTitle": "Achilia uhifadhi wa bango",
+  "admin.bannerInventory.releaseNote":
+    "Nafasi inapatikana tena kwa kipindi hicho.",
+  "admin.bannerInventory.releaseReason": "Sababu",
+  "admin.bannerInventory.releaseReasonPlaceholder":
+    "Kwa nini uhifadhi unaachiliwa",
+  "admin.bannerInventory.tooShort": "Toa sababu ya angalau herufi 3.",
+  "admin.bannerInventory.form.title": "Hifadhi bango {position} — {site}",
+  "admin.bannerInventory.form.description":
+    "Tarehe za kampeni bado zinatumika; uhifadhi lazima uwe ndani yake.",
+  "admin.bannerInventory.form.campaign": "Kampeni",
+  "admin.bannerInventory.form.startsAt": "Inaanza",
+  "admin.bannerInventory.form.endsAt": "Inaisha",
+  "admin.bannerInventory.form.error.required":
+    "Chagua kampeni na tarehe zote mbili.",
+  "admin.bannerInventory.form.cancel": "Ghairi",
+  "admin.bannerInventory.form.submit": "Hifadhi nafasi",
+  "admin.bannerInventory.form.success":
+    "Bango {position} limehifadhiwa kwa {site}.",
+  "admin.bannerInventory.state.RESERVED": "Imehifadhiwa",
+  "admin.bannerInventory.state.ACTIVE": "Inatumika",
+  "admin.bannerInventory.state.RELEASED": "Imeachiliwa",
 
   // ── Plans · version migrations ───────────────────────────────────────────
   "admin.plans.migration.action": "Hamisha wateja",

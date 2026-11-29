@@ -164,6 +164,7 @@ export function PortalHome({
       backgroundUrl={bootstrap.site.backgroundUrl}
       banner={
         <HomeBanner
+          bannerSlots={bootstrap.bannerSlots}
           campaigns={bootstrap.campaigns}
           config={config}
           content={bootstrap.site.content}

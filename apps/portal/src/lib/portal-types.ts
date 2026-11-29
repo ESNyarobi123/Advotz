@@ -1,5 +1,6 @@
 import type {
   DeliveredAdCampaign,
+  DeliveredBannerSlot,
   EffectivePortalConfig,
   PortalAdvert,
   PortalBusiness,
@@ -90,6 +91,11 @@ export type PortalBootstrap = {
    * means the placement collapses — it is never rendered as an empty card.
    */
   campaigns: DeliveredAdCampaign[];
+  /**
+   * The seven reserved positions when this hotspot sells banner inventory;
+   * null keeps the site-wide campaign carousel.
+   */
+  bannerSlots: DeliveredBannerSlot[] | null;
   /** Whether the `discovery.promote_business` placement is visible here. */
   promotionsAvailable: boolean;
   promotionPackages: PromotionPackage[];

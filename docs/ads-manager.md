@@ -135,23 +135,38 @@ Revenue recognition is activation-based in this slice: the whole fee is
 recognised when the campaign goes live. Pro-rata recognition over the campaign
 period is a later refinement.
 
+## Implemented: captive-portal banner inventory (Phase One, slice 4)
+
+- `AdBannerSlot` reserves one of six commercial positions at one hotspot for a
+  date range. Position 7 is Advo's own rotation and is never sold.
+- A Postgres exclusion constraint (`AdBannerSlot_no_overlap`, backed by
+  `btree_gist`) rejects two overlapping reservations for the same hotspot and
+  position even when two admins race; back-to-back periods remain sellable.
+- A reservation must sit inside the campaign's own dates, and the campaign must
+  run on `ads.banner`.
+- Releasing a reservation frees the period immediately; the worker sweeper
+  releases every reservation whose period has passed.
+- The guest bootstrap now carries `bannerSlots` when the hotspot has inventory:
+  the portal shows sold positions in order and fills the rest with the
+  reseller's own (internal) cards. Hotspots with no inventory keep the previous
+  site-wide campaign carousel.
+- Admin → Ads manager → Banner inventory: pick a hotspot, see the seven
+  positions, reserve a campaign for a period, and release with a reason.
+
 ## Next slices (in order)
 
 1. **Online payment link** — generate a Snippe payment link for a paid campaign,
    confirm through the existing webhook inbox, and let the same
    `AdCampaignPayment` row carry the provider reference. (Offline recording is
    already in place.)
-2. **Seven captive-portal slots per hotspot** — slot inventory, reservation for
-   the whole campaign period before payment, release on expiry, and an internal
-   Advo slot when inventory is unsold.
-3. **Explore placement engine** — paid featured campaigns and organic/AI
+2. **Explore placement engine** — paid featured campaigns and organic/AI
    listings in one configurable placement (reserved featured positions plus
    sponsored inserts), with a rotation rule for competing campaigns.
-4. **Promotion request → campaign conversion** — the existing lead form becomes
+3. **Promotion request → campaign conversion** — the existing lead form becomes
    the entry point to a paid, approved campaign without duplicating listings.
-5. **Advertiser accounts and self-service** — registration, ownership
+4. **Advertiser accounts and self-service** — registration, ownership
    verification, dashboard and renewals.
-6. **Partner referral commissions** — referral codes, commission policies per
+5. **Partner referral commissions** — referral codes, commission policies per
    partner package, free credits and reversals.
-7. **Analytics** — impression/click events (real visibility, not seven per page
+6. **Analytics** — impression/click events (real visibility, not seven per page
    view), campaign performance and the revenue dashboard.

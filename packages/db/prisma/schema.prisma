@@ -628,6 +628,7 @@ model Site {
   portalPreference SitePortalPreference?
   /// Marketing locations that operate this site (usually zero or one).
   publicHotspots   PublicHotspot[]
+  adBannerSlots    AdBannerSlot[]
 
   @@unique([id, resellerId])
   @@index([resellerId, state])
@@ -1806,11 +1807,45 @@ model AdCampaign {
   updatedAt       DateTime         @updatedAt
 
   payments AdCampaignPayment[]
+  bannerSlots AdBannerSlot[]
 
   @@index([status, startsAt, endsAt])
   @@index([placements])
   @@index([advertiserId, createdAt])
   @@index([partnerResellerId])
+}
+
+enum AdSlotState {
+  RESERVED
+  ACTIVE
+  RELEASED
+}
+
+/**
+ * One reserved captive-portal banner position at one hotspot.
+ *
+ * Positions 1–6 are commercial and reserved per site and period; position 7 is
+ * Advo's own rotation and is never stored here. A database exclusion constraint
+ * (added by the migration) rejects overlapping reservations for the same site
+ * and position, so two advertisers cannot be sold the same slot.
+ */
+model AdBannerSlot {
+  id              String      @id @default(uuid()) @db.Uuid
+  siteId          String      @db.Uuid
+  site            Site        @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  campaignId      String?     @db.Uuid
+  campaign        AdCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  /// 1–6; the seventh banner belongs to Advo.
+  position        Int
+  startsAt        DateTime
+  endsAt          DateTime
+  state           AdSlotState @default(RESERVED)
+  createdByUserId String?     @db.Uuid
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([siteId, position, startsAt])
+  @@index([campaignId])
 }
 
 /// How an advertiser paid for a campaign.

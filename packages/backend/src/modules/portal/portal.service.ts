@@ -42,6 +42,7 @@ import {
   eligibleCampaignsForSite,
   resolveSiteConfig,
 } from "../subscriptions/entitlements.service.js";
+import { bannerSlotsForSite } from "../ads/banner-inventory.service.js";
 import {
   currentCampaignGeneration,
   portalCacheKey,
@@ -307,6 +308,14 @@ async function buildPortalBootstrapPayload(
         nextBoundaryAt: null,
         configRevision: "none",
       };
+  // Per-hotspot inventory, when any has been reserved. No inventory means the
+  // site keeps the older site-wide campaign carousel.
+  const slotInventory = bannerVisible
+    ? await bannerSlotsForSite(site.id, {
+        resellerId: site.resellerId,
+        siteId: site.id,
+      }).catch(() => ({ slots: [], reserved: 0, nextBoundaryAt: null }))
+    : { slots: [], reserved: 0, nextBoundaryAt: null };
 
   const baseTheme = portalThemeWithDefaults(site.portalTheme);
   const branding = resolution?.preference.branding;
@@ -378,6 +387,9 @@ async function buildPortalBootstrapPayload(
         endsAt: l.endsAt?.toISOString() ?? null,
       })),
       campaigns: banner.campaigns,
+      /** Seven positions when the hotspot has reserved inventory, else null. */
+      bannerSlots:
+        slotInventory.reserved > 0 ? slotInventory.slots : null,
       promotionsAvailable:
         config?.visibility["discovery.promote_business"]?.visible ?? false,
       promotionPackages: config?.visibility["discovery.promote_business"]
@@ -386,9 +398,15 @@ async function buildPortalBootstrapPayload(
         : [],
     },
     // Never outlive a scheduled campaign boundary: the entry must be rebuilt when
-    // a campaign starts or ends, not up to a minute later.
-    ttlMs: cacheTtlUntil(banner.nextBoundaryAt),
+    // a campaign or reservation starts or ends, not up to a minute later.
+    ttlMs: cacheTtlUntil(earliest(banner.nextBoundaryAt, slotInventory.nextBoundaryAt)),
   };
+}
+
+function earliest(a: Date | null, b: Date | null): Date | null {
+  if (!a) return b;
+  if (!b) return a;
+  return a < b ? a : b;
 }
 
 /** Caps a cache lifetime at the next scheduled change, or the default TTL. */

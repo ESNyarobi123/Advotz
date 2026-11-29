@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, Res, UseGuards } from "@nestjs/common";
 import {
+  adBannerSlotInputSchema,
   adCampaignPaymentInputSchema,
   adDiscountInputSchema,
   adDiscountUpdateSchema,
@@ -132,6 +133,11 @@ import {
   recordCampaignPayment,
   refundCampaignPayment,
 } from "../ads/campaign-payments.service.js";
+import {
+  createBannerSlot,
+  listSiteBannerSlots,
+  releaseBannerSlot,
+} from "../ads/banner-inventory.service.js";
 import {
   applyPlanMigration as applyPlanMigrationNow,
   cancelPlanMigration as cancelPlanMigrationRow,
@@ -468,6 +474,22 @@ export class AdminController {
   @Delete("advertisers/:id")
   async deleteAdvertiser(@CurrentUser() a: RequestActor, @Param("id") advertiserId: string, @Body() body: unknown) {
     return deleteAdvertiser(a.id, id(advertiserId), parse(reasonSchema, body).reason);
+  }
+
+  // ── Captive-portal banner inventory ──
+  @Get("banner-slots")
+  bannerSlots(@Query("siteId") siteId?: string) {
+    return listSiteBannerSlots(parse(uuidSchema, siteId));
+  }
+
+  @Post("banner-slots")
+  async reserveBannerSlot(@CurrentUser() a: RequestActor, @Body() body: unknown) {
+    return createBannerSlot(a.id, parse(adBannerSlotInputSchema, body));
+  }
+
+  @Delete("banner-slots/:id")
+  async releaseBannerSlot(@CurrentUser() a: RequestActor, @Param("id") slotId: string, @Body() body: unknown) {
+    return releaseBannerSlot(a.id, id(slotId), parse(reasonSchema, body).reason);
   }
 
   // ── Plan version migrations (publish never moves a live subscriber on its own) ──
