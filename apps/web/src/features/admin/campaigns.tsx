@@ -1,10 +1,23 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Button, Card, Input, Modal, useOverlayState } from "@heroui/react";
-import { formatDateTime, zonedInputToIso, zonedInputValue } from "@advo/api-client";
+import {
+  Button,
+  Card,
+  Input,
+  Modal,
+  Switch,
+  useOverlayState,
+} from "@heroui/react";
+import {
+  formatDateTime,
+  formatTzs,
+  zonedInputToIso,
+  zonedInputValue,
+} from "@advo/api-client";
 import { AdvoKpi, Notice, SoftIcon, StatusChip } from "@advo/ui";
 import {
+  AD_PAYMENT_METHODS,
   AD_THEMES,
   type AdCampaignStatus,
   type AdCampaignView,
@@ -17,6 +30,7 @@ import {
   Pencil,
   Play,
   Plus,
+  Receipt,
   Search,
   Sparkles,
   Square,
@@ -26,10 +40,13 @@ import {
   PageHero,
   ResourceView,
   SectionHeader,
+  SelectField,
 } from "@/features/common/components";
 import { CreativeUploader } from "@/features/common/creative-uploader";
 import { ReasonDialog } from "@/features/common/reason-dialog";
-import { api } from "@/lib/api";
+import type { AdvertiserRow } from "@/features/admin/advertisers";
+import type { AdProductRow, AdQuoteRow } from "@/features/admin/ads-pricing";
+import { api, errorMessage } from "@/lib/api";
 import { formValues, useAction, useResource } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
 
@@ -69,6 +86,25 @@ const STATUS_KEY = {
   ENDED: "admin.campaigns.status.ended",
 } as const;
 
+const PAYMENT_TONE: Record<
+  AdCampaignView["paymentState"],
+  "success" | "warning" | "default" | "danger" | "accent"
+> = {
+  PAID: "success",
+  UNPAID: "warning",
+  REFUNDED: "danger",
+  CREDIT_ONLY: "accent",
+  NOT_BILLABLE: "default",
+};
+
+const PAYMENT_KEY = {
+  PAID: "admin.campaigns.payment.paid",
+  UNPAID: "admin.campaigns.payment.unpaid",
+  REFUNDED: "admin.campaigns.payment.refunded",
+  CREDIT_ONLY: "admin.campaigns.payment.creditOnly",
+  NOT_BILLABLE: "admin.campaigns.payment.notBillable",
+} as const;
+
 const THEME_PREVIEW: Record<AdTheme, string> = {
   cafe: "linear-gradient(135deg, #dce4d3, #82976f)",
   tech: "linear-gradient(135deg, #ddd6ed, #76628e)",
@@ -83,9 +119,12 @@ export function AdminCampaignsScreen() {
     AdCampaignView | null | undefined
   >(undefined);
   const [reasonTarget, setReasonTarget] = useState<{
-    kind: "end" | "activate" | "pause";
+    kind: "end" | "activate" | "pause" | "refund";
     campaign: AdCampaignView;
   } | null>(null);
+  const [paymentTarget, setPaymentTarget] = useState<AdCampaignView | null>(
+    null,
+  );
   const [flash, setFlash] = useState<string | null>(null);
 
   const rows = campaigns.data ?? [];
@@ -232,6 +271,7 @@ export function AdminCampaignsScreen() {
                   campaign={campaign}
                   key={campaign.id}
                   onEdit={setFormTarget}
+                  onPayment={setPaymentTarget}
                   onReason={(kind, target) =>
                     setReasonTarget({ kind, campaign: target })
                   }
@@ -249,6 +289,13 @@ export function AdminCampaignsScreen() {
         onSaved={afterChange}
       />
 
+      <PaymentModal
+        campaign={paymentTarget}
+        open={paymentTarget !== null}
+        onClose={() => setPaymentTarget(null)}
+        onSaved={afterChange}
+      />
+
       <ReasonDialog
         labels={{
           title:
@@ -260,15 +307,21 @@ export function AdminCampaignsScreen() {
                 ? t("admin.campaigns.dialog.activateTitle", {
                     name: reasonTarget.campaign.name,
                   })
-                : t("admin.campaigns.dialog.pauseTitle", {
-                    name: reasonTarget?.campaign.name ?? "",
-                  }),
+                : reasonTarget?.kind === "refund"
+                  ? t("admin.campaigns.dialog.refundTitle", {
+                      name: reasonTarget.campaign.name,
+                    })
+                  : t("admin.campaigns.dialog.pauseTitle", {
+                      name: reasonTarget?.campaign.name ?? "",
+                    }),
           note:
             reasonTarget?.kind === "end"
               ? t("admin.campaigns.dialog.endNote")
               : reasonTarget?.kind === "activate"
                 ? t("admin.campaigns.dialog.activateNote")
-                : t("admin.campaigns.dialog.pauseNote"),
+                : reasonTarget?.kind === "refund"
+                  ? t("admin.campaigns.dialog.refundNote")
+                  : t("admin.campaigns.dialog.pauseNote"),
           reasonLabel: t("admin.campaigns.dialog.reason"),
           reasonPlaceholder: t("admin.campaigns.dialog.reasonPlaceholder"),
           reasonHint: t("admin.campaigns.dialog.reasonHint"),
@@ -277,7 +330,11 @@ export function AdminCampaignsScreen() {
           confirm: t("admin.plans.dialog.confirm"),
         }}
         open={reasonTarget !== null}
-        tone={reasonTarget?.kind === "end" ? "danger" : "primary"}
+        tone={
+          reasonTarget?.kind === "end" || reasonTarget?.kind === "refund"
+            ? "danger"
+            : "primary"
+        }
         onClose={() => setReasonTarget(null)}
         onSubmit={async (reason) => {
           if (!reasonTarget) return;
@@ -286,6 +343,10 @@ export function AdminCampaignsScreen() {
             await api.request(`/admin/campaigns/${campaign.id}`, {
               method: "DELETE",
               body: JSON.stringify({ reason }),
+            });
+          } else if (kind === "refund") {
+            await api.post(`/admin/campaigns/${campaign.id}/refund`, {
+              reason,
             });
           } else {
             await api.post(`/admin/campaigns/${campaign.id}/status`, {
@@ -298,7 +359,9 @@ export function AdminCampaignsScreen() {
               ? t("admin.campaigns.action.end")
               : kind === "activate"
                 ? t("admin.campaigns.action.activate")
-                : t("admin.campaigns.action.pause");
+                : kind === "refund"
+                  ? t("admin.campaigns.action.refund")
+                  : t("admin.campaigns.action.pause");
           await afterChange(`${verb} — ${campaign.name}`);
         }}
       />
@@ -309,12 +372,14 @@ export function AdminCampaignsScreen() {
 function CampaignCard({
   campaign,
   onEdit,
+  onPayment,
   onReason,
 }: {
   campaign: AdCampaignView;
   onEdit: (campaign: AdCampaignView) => void;
+  onPayment: (campaign: AdCampaignView) => void;
   onReason: (
-    kind: "end" | "activate" | "pause",
+    kind: "end" | "activate" | "pause" | "refund",
     campaign: AdCampaignView,
   ) => void;
 }) {
@@ -394,6 +459,29 @@ function CampaignCard({
         )}
       </div>
 
+      {campaign.advertiser ? (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="rounded-full bg-advo-blue-soft px-2.5 py-1 font-bold text-advo-blue">
+            {campaign.advertiser.name}
+          </span>
+          {campaign.cashDueTzs !== null ? (
+            <span className="rounded-full bg-[#EAF6EF] px-2.5 py-1 font-bold text-[#2f7d4f]">
+              {formatTzs(campaign.cashDueTzs)}
+            </span>
+          ) : null}
+          {campaign.durationDays ? (
+            <span className="rounded-full border border-[var(--advo-border)] px-2.5 py-1 font-semibold text-advo-muted">
+              {t("admin.campaigns.form.commercial.days", {
+                count: campaign.durationDays,
+              })}
+            </span>
+          ) : null}
+          <StatusChip tone={PAYMENT_TONE[campaign.paymentState]}>
+            {t(PAYMENT_KEY[campaign.paymentState])}
+          </StatusChip>
+        </div>
+      ) : null}
+
       <p className="text-[11px] text-advo-muted">
         {campaign.startsAt || campaign.endsAt
           ? `${campaign.startsAt ? formatDateTime(campaign.startsAt) : "—"} → ${campaign.endsAt ? formatDateTime(campaign.endsAt) : "—"}`
@@ -445,6 +533,27 @@ function CampaignCard({
             {t("admin.campaigns.action.activate")}
           </Button>
         )}
+        {campaign.paymentState === "UNPAID" ? (
+          <Button
+            onPress={() => onPayment(campaign)}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <Receipt className="size-3.5" />
+            {t("admin.campaigns.action.recordPayment")}
+          </Button>
+        ) : null}
+        {campaign.paymentState === "PAID" ? (
+          <Button
+            onPress={() => onReason("refund", campaign)}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            {t("admin.campaigns.action.refund")}
+          </Button>
+        ) : null}
         <Button
           className="ml-auto"
           isDisabled={ended}
@@ -458,6 +567,134 @@ function CampaignCard({
         </Button>
       </div>
     </Card>
+  );
+}
+
+function PaymentModal({
+  campaign,
+  open,
+  onClose,
+  onSaved,
+}: {
+  campaign: AdCampaignView | null;
+  open: boolean;
+  onClose: () => void;
+  onSaved: (message: string) => Promise<void> | void;
+}) {
+  const { t } = useI18n();
+  const overlay = useOverlayState({
+    isOpen: open,
+    onOpenChange: (next) => (!next ? onClose() : undefined),
+  });
+  const [method, setMethod] = useState("MOBILE_MONEY");
+  const [reference, setReference] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function submit(form: HTMLFormElement) {
+    if (!campaign) return;
+    setPending(true);
+    setError(null);
+    try {
+      await api.post(`/admin/campaigns/${campaign.id}/payments`, {
+        method,
+        reference: reference.trim() || null,
+      });
+      await onSaved(
+        t("admin.campaigns.payment.success", { name: campaign.name }),
+      );
+      form.reset();
+      setReference("");
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Modal.Root state={overlay}>
+      <Modal.Backdrop>
+        <Modal.Container size="md">
+          <Modal.Dialog className="bg-white">
+            <Modal.Header>
+              <Modal.Heading className="text-base font-black text-advo-text">
+                {t("admin.campaigns.payment.title", {
+                  name: campaign?.name ?? "",
+                })}
+              </Modal.Heading>
+              <p className="mt-1 text-xs text-advo-muted">
+                {t("admin.campaigns.payment.description")}
+              </p>
+            </Modal.Header>
+            <Modal.Body>
+              <form
+                className="space-y-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submit(e.currentTarget);
+                }}
+              >
+                <div className="rounded-xl bg-[#F5F7FA] p-3">
+                  <p className="text-xs text-advo-muted">
+                    {t("admin.campaigns.payment.amount")}
+                  </p>
+                  <p className="text-2xl font-black text-advo-text">
+                    {formatTzs(campaign?.cashDueTzs ?? null)}
+                  </p>
+                  {campaign?.advertiser ? (
+                    <p className="mt-0.5 text-xs text-advo-muted">
+                      {campaign.advertiser.name}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="text-xs font-bold text-advo-text">
+                      {t("admin.campaigns.payment.method")}
+                    </span>
+                    <select
+                      className="mt-1.5 w-full rounded-xl border border-[#DFE5EC] bg-white px-3 py-2 text-sm"
+                      onChange={(e) => setMethod(e.target.value)}
+                      value={method}
+                    >
+                      {AD_PAYMENT_METHODS.map((option) => (
+                        <option key={option} value={option}>
+                          {t(
+                            `admin.campaigns.payment.methodName.${option}`,
+                          )}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <Field
+                    label={t("admin.campaigns.payment.reference")}
+                    name="paymentReference"
+                    onChange={(e) => setReference(e.target.value)}
+                    placeholder="MPESA-…"
+                    value={reference}
+                  />
+                </div>
+
+                {error ? <Notice tone="danger">{error}</Notice> : null}
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <Button type="button" variant="ghost" onPress={onClose}>
+                    {t("admin.plans.dialog.cancel")}
+                  </Button>
+                  <Button isDisabled={pending} type="submit" variant="primary">
+                    {t("admin.campaigns.payment.confirm")}
+                  </Button>
+                </div>
+              </form>
+            </Modal.Body>
+            <Modal.CloseTrigger aria-label={t("admin.plans.dialog.cancel")} />
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal.Root>
   );
 }
 
@@ -492,6 +729,35 @@ function CampaignFormModal({
    */
   const [imageUrl, setImageUrl] = useState(campaign?.creative.imageUrl ?? "");
 
+  // Commercial terms: who is paying, for what, and the price the server quotes.
+  const advertisers = useResource<AdvertiserRow[]>("/admin/advertisers");
+  const products = useResource<AdProductRow[]>("/admin/ad-products");
+  const resellers = useResource<Array<{ id: string; businessName: string }>>(
+    "/admin/resellers",
+  );
+  const [paid, setPaid] = useState(Boolean(campaign?.advertiser));
+  const [advertiserId, setAdvertiserId] = useState(
+    campaign?.advertiser?.id ?? "",
+  );
+  const [productKey, setProductKey] = useState(campaign?.productKey ?? "");
+  const [durationDays, setDurationDays] = useState(
+    String(campaign?.durationDays ?? 30),
+  );
+  const [premium, setPremium] = useState(campaign?.premiumPlacement ?? false);
+  const [partnerResellerId, setPartnerResellerId] = useState(
+    campaign?.partnerResellerId ?? "",
+  );
+  const [voucherCode, setVoucherCode] = useState("");
+  const [reAgree, setReAgree] = useState(false);
+  const [quote, setQuote] = useState<AdQuoteRow | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quotePending, setQuotePending] = useState(false);
+  const [commercialError, setCommercialError] = useState<string | null>(null);
+
+  const product = (products.data ?? []).find((row) => row.key === productKey);
+  /** Editing a sold campaign keeps its agreed terms unless the admin re-agrees. */
+  const termsLocked = Boolean(campaign?.agreedAt) && !reAgree;
+
   const save = useAction(async (form: HTMLFormElement) => {
     const v = formValues(form);
     // Defence in depth: a `blob:` address is a local preview that no other device can
@@ -519,6 +785,17 @@ function CampaignFormModal({
       },
       startsAt: zonedInputToIso(v.startsAt),
       endsAt: zonedInputToIso(v.endsAt),
+      commercial:
+        paid && !termsLocked
+          ? {
+              advertiserId,
+              productKey,
+              durationDays: Number(durationDays),
+              premium,
+              partnerResellerId: partnerResellerId || null,
+              voucherCode: voucherCode.trim() || null,
+            }
+          : null,
     };
     if (campaign) {
       await api.put(`/admin/campaigns/${campaign.id}`, payload);
@@ -544,13 +821,68 @@ function CampaignFormModal({
     setPlacements(campaign?.placements ?? ["ads.banner"]);
     setTheme(campaign?.creative.theme ?? "cafe");
     setImageUrl(campaign?.creative.imageUrl ?? "");
+    setPaid(Boolean(campaign?.advertiser));
+    setAdvertiserId(campaign?.advertiser?.id ?? "");
+    setProductKey(campaign?.productKey ?? "");
+    setDurationDays(String(campaign?.durationDays ?? 30));
+    setPremium(campaign?.premiumPlacement ?? false);
+    setPartnerResellerId(campaign?.partnerResellerId ?? "");
+    setVoucherCode("");
+    setReAgree(false);
+    setQuote(null);
+    setQuoteError(null);
+    setCommercialError(null);
   }, [
     open,
     campaign?.id,
     campaign?.placements,
     campaign?.creative.theme,
     campaign?.creative.imageUrl,
+    campaign?.advertiser,
+    campaign?.productKey,
+    campaign?.durationDays,
+    campaign?.premiumPlacement,
+    campaign?.partnerResellerId,
   ]);
+
+  // Pick the first product once the catalogue arrives, so a paid campaign has
+  // a duration card to choose from without the admin touching two controls.
+  useEffect(() => {
+    if (!open || !paid || productKey) return;
+    const first = (products.data ?? [])[0];
+    if (first) {
+      setProductKey(first.key);
+      setDurationDays(String(first.rates[0]?.durationDays ?? 30));
+    }
+  }, [open, paid, productKey, products.data]);
+
+  function changeProduct(key: string) {
+    setProductKey(key);
+    const next = (products.data ?? []).find((row) => row.key === key);
+    setDurationDays(String(next?.rates[0]?.durationDays ?? 30));
+    setQuote(null);
+  }
+
+  async function calculateQuote() {
+    setQuotePending(true);
+    setQuoteError(null);
+    setQuote(null);
+    try {
+      const result = await api.post<AdQuoteRow>("/admin/ad-quote", {
+        productKey,
+        durationDays: Number(durationDays),
+        premium,
+        advertiserId: advertiserId || null,
+        partnerResellerId: partnerResellerId || null,
+        voucherCode: voucherCode.trim() || null,
+      });
+      setQuote(result);
+    } catch (err) {
+      setQuoteError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setQuotePending(false);
+    }
+  }
 
   function close() {
     setDone(false);
@@ -590,6 +922,21 @@ function CampaignFormModal({
                   key={campaign?.id ?? "create"}
                   onSubmit={(e) => {
                     e.preventDefault();
+                    if (paid && !termsLocked) {
+                      if (!advertiserId || !productKey) {
+                        setCommercialError(
+                          t("admin.campaigns.form.commercial.required"),
+                        );
+                        return;
+                      }
+                      if (!(Number(durationDays) >= 1)) {
+                        setCommercialError(
+                          t("admin.campaigns.form.commercial.errorDuration"),
+                        );
+                        return;
+                      }
+                    }
+                    setCommercialError(null);
                     void save.run(e.currentTarget);
                   }}
                 >
@@ -776,6 +1123,253 @@ function CampaignFormModal({
                         placeholder="uuid, uuid"
                       />
                     </div>
+                  </FormSection>
+
+                  <FormSection
+                    icon={<Receipt />}
+                    title={t("admin.campaigns.form.section.commercial")}
+                  >
+                    <p className="mb-3 text-[11px] text-advo-muted">
+                      {t("admin.campaigns.form.commercial.hint")}
+                    </p>
+                    <Switch
+                      aria-label={t("admin.campaigns.form.commercial.paid")}
+                      isSelected={paid}
+                      onChange={setPaid}
+                      size="sm"
+                    >
+                      <Switch.Content>
+                        <Switch.Control>
+                          <Switch.Thumb />
+                        </Switch.Control>
+                        <span className="text-sm text-advo-text">
+                          {t("admin.campaigns.form.commercial.paid")}
+                        </span>
+                      </Switch.Content>
+                    </Switch>
+
+                    {paid && termsLocked && campaign ? (
+                      <div className="mt-3 space-y-2 rounded-xl bg-[#F5F7FA] p-3 text-sm">
+                        <p className="font-bold text-advo-text">
+                          {t("admin.campaigns.form.commercial.agreed", {
+                            amount: formatTzs(campaign.cashDueTzs),
+                          })}
+                        </p>
+                        <p className="text-xs text-advo-muted">
+                          {campaign.advertiser?.name ?? "—"}
+                          {campaign.durationDays
+                            ? ` · ${t("admin.campaigns.form.commercial.days", {
+                                count: campaign.durationDays,
+                              })}`
+                            : ""}
+                          {campaign.premiumPlacement
+                            ? ` · ${t("admin.campaigns.form.commercial.premiumLabel")}`
+                            : ""}
+                        </p>
+                        {campaign.discounts.length > 0 ? (
+                          <ul className="text-xs text-[#2f7d4f]">
+                            {campaign.discounts.map((discount) => (
+                              <li key={`${discount.source}-${discount.id ?? "partner"}`}>
+                                {discount.name} −{formatTzs(discount.amountTzs)}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {paid ? (
+                      <div
+                        className={`mt-3 space-y-3 ${
+                          termsLocked ? "pointer-events-none opacity-50" : ""
+                        }`}
+                      >
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <SelectField
+                            label={t("admin.campaigns.form.commercial.advertiser")}
+                            name="commercialAdvertiser"
+                            onChange={(e) => setAdvertiserId(e.target.value)}
+                            options={[
+                              { value: "", label: "—" },
+                              ...(advertisers.data ?? [])
+                                .filter(
+                                  (row) =>
+                                    row.active || row.id === advertiserId,
+                                )
+                                .map((row) => ({
+                                  value: row.id,
+                                  label: row.name,
+                                })),
+                            ]}
+                            value={advertiserId}
+                          />
+                          <SelectField
+                            label={t("admin.campaigns.form.commercial.partner")}
+                            name="commercialPartner"
+                            onChange={(e) =>
+                              setPartnerResellerId(e.target.value)
+                            }
+                            options={[
+                              {
+                                value: "",
+                                label: t(
+                                  "admin.campaigns.form.commercial.noPartner",
+                                ),
+                              },
+                              ...(resellers.data ?? []).map((row) => ({
+                                value: row.id,
+                                label: row.businessName,
+                              })),
+                            ]}
+                            value={partnerResellerId}
+                          />
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <SelectField
+                            label={t("admin.campaigns.form.commercial.product")}
+                            name="commercialProduct"
+                            onChange={(e) => changeProduct(e.target.value)}
+                            options={[
+                              { value: "", label: "—" },
+                              ...(products.data ?? [])
+                                .filter((row) => row.active)
+                                .map((row) => ({
+                                  value: row.key,
+                                  label: row.name,
+                                })),
+                            ]}
+                            value={productKey}
+                          />
+                          <SelectField
+                            label={t("admin.campaigns.form.commercial.duration")}
+                            name="commercialDuration"
+                            onChange={(e) => setDurationDays(e.target.value)}
+                            options={(product?.rates ?? []).map((rate) => ({
+                              value: String(rate.durationDays),
+                              label: t(
+                                "admin.campaigns.form.commercial.days",
+                                { count: rate.durationDays },
+                              ),
+                            }))}
+                            value={durationDays}
+                          />
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <Field
+                            label={t("admin.campaigns.form.commercial.voucher")}
+                            name="commercialVoucher"
+                            onChange={(e) => setVoucherCode(e.target.value)}
+                            placeholder="ADVO2026"
+                            value={voucherCode}
+                          />
+                          <div className="flex items-end gap-4 pb-1">
+                            <Switch
+                              aria-label={t(
+                                "admin.campaigns.form.commercial.premium",
+                              )}
+                              isSelected={premium}
+                              onChange={setPremium}
+                              size="sm"
+                            >
+                              <Switch.Content>
+                                <Switch.Control>
+                                  <Switch.Thumb />
+                                </Switch.Control>
+                                <span className="text-sm text-advo-text">
+                                  {t(
+                                    "admin.campaigns.form.commercial.premium",
+                                  )}
+                                </span>
+                              </Switch.Content>
+                            </Switch>
+                            <Button
+                              isDisabled={quotePending || !productKey}
+                              size="sm"
+                              type="button"
+                              variant="ghost"
+                              onPress={() => void calculateQuote()}
+                            >
+                              {t("admin.campaigns.form.commercial.calculate")}
+                            </Button>
+                          </div>
+                        </div>
+
+                        {quoteError ? (
+                          <Notice tone="danger">{quoteError}</Notice>
+                        ) : null}
+
+                        {quote ? (
+                          <div className="space-y-1 rounded-xl bg-[#F5F7FA] p-3 text-sm">
+                            <div className="flex justify-between">
+                              <span className="text-advo-muted">
+                                {t(
+                                  "admin.campaigns.form.commercial.subtotal",
+                                )}
+                              </span>
+                              <span className="font-bold">
+                                {formatTzs(quote.subtotalTzs)}
+                              </span>
+                            </div>
+                            {quote.discounts.map((discount) => (
+                              <div
+                                className="flex justify-between text-[#2f7d4f]"
+                                key={`${discount.source}-${discount.id ?? "partner"}`}
+                              >
+                                <span>{discount.name}</span>
+                                <span>−{formatTzs(discount.amountTzs)}</span>
+                              </div>
+                            ))}
+                            <div className="flex justify-between border-t border-[#DFE5EC] pt-1 font-black">
+                              <span>
+                                {t("admin.campaigns.form.commercial.cashDue")}
+                              </span>
+                              <span>{formatTzs(quote.cashDueTzs)}</span>
+                            </div>
+                            {quote.creditAppliedTzs !== "0" ? (
+                              <p className="text-[11px] text-advo-muted">
+                                {t(
+                                  "admin.campaigns.form.commercial.credit",
+                                  {
+                                    amount: formatTzs(quote.creditAppliedTzs),
+                                  },
+                                )}
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {campaign?.agreedAt ? (
+                      <div className="mt-3 border-t border-[var(--advo-border)] pt-3">
+                        <Switch
+                          aria-label={t(
+                            "admin.campaigns.form.commercial.reAgree",
+                          )}
+                          isSelected={reAgree}
+                          onChange={setReAgree}
+                          size="sm"
+                        >
+                          <Switch.Content>
+                            <Switch.Control>
+                              <Switch.Thumb />
+                            </Switch.Control>
+                            <span className="text-sm text-advo-text">
+                              {t("admin.campaigns.form.commercial.reAgree")}
+                            </span>
+                          </Switch.Content>
+                        </Switch>
+                        <p className="mt-1 text-[11px] text-advo-muted">
+                          {t("admin.campaigns.form.commercial.reAgreeHint")}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {commercialError ? (
+                      <div className="mt-3">
+                        <Notice tone="danger">{commercialError}</Notice>
+                      </div>
+                    ) : null}
                   </FormSection>
 
                   <FormSection

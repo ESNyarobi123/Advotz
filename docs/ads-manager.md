@@ -1,0 +1,157 @@
+# Advo Ads Manager
+
+One advertising engine, five channels: Captive Portal banners, Promotions &
+Offers, Local Events, Local Holidays, and Jobs & Opportunities. Content may come
+from Advo staff, advertisers, or the AI discovery feed, but pricing, placement,
+publication and revenue all pass through this engine.
+
+This page records what is built and the order the rest is being built in. The
+external blueprint (17 stages, 5 phases) is the source of the requirements; this
+file is the implementation map against the existing platform.
+
+## Already in the platform (reused)
+
+| Concern | Where it lives |
+|---|---|
+| Campaign records, placement targeting, scheduling | `AdCampaign` + `modules/subscriptions/campaigns.service.ts` |
+| Placement policy and plan gating | `ads.banner` / `ads.explore` in `contracts/features.ts`; `entitlements.service.ts` |
+| Guest delivery and caching | `portal.service.ts`, `portal-cache.ts`, portal `HomeBanner` |
+| Orders, payment attempts, webhook inbox, idempotency | `modules/payments/*` |
+| Double-entry ledger | `modules/ledger/ledger.service.ts` |
+| Commission accrual → release → reverse | `modules/commissions/commissions.service.ts` |
+| Explore listings and AI discovery | `PlatformListing`, `listing-ai.service.ts` |
+
+## Implemented: pricing foundation (Phase One, slice 1)
+
+### Data model
+
+- `AdProduct` — one sellable product per channel: permanent `key`, label,
+  premium-placement surcharge, automatic partner discount, commission flag,
+  maximum inventory, order and active state.
+- `AdProductRate` — the product's duration/price card (`30 days → TZS 30,000`).
+  A duration with no row is simply not sold.
+- `AdDiscount` — a rule or voucher: percentage or fixed amount, eligibility
+  (`ALL`, `PARTNER`, `FIRST_TIME`, `RETURNING`, `BULK`, `VOUCHER`,
+  `NEGOTIATED`), channel scope, date window, usage limit, maximum discount,
+  stackable flag, and `isCredit` for free advertising.
+
+The migration seeds the six products and their prices from the Advertising &
+Commercial Pricing Master Plan. Everything is editable in Admin → Ads pricing;
+the seed only sets the starting point.
+
+### The pricing engine
+
+`quoteAdPrice` in `packages/contracts/src/ad-pricing.ts` is the only calculation:
+
+```
+base price (product + duration)
++ premium placement surcharge (% of base)
+= subtotal
+− eligible discount(s)
+= cash due        (and credit applied, reported separately)
+```
+
+Rules:
+
+- The server calculates. The admin calculator calls `POST /admin/ad-quote`, which
+  runs the same function checkout will use.
+- Discounts do not stack by default: the highest eligible one applies alone.
+- An Admin can mark a rule `stackable`; the engine then compares "best single"
+  against "all stackable rules + best non-stackable rule" and keeps the larger.
+- A voucher or negotiated price only applies when its code is supplied and still
+  valid (date window, usage limit, channel).
+- The partner discount is a product setting, applied automatically when the
+  buyer is an Advo Partner.
+- Free advertising (`isCredit`) is reported as credit, never as cash revenue.
+- A missing or inactive rate raises `RATE_UNAVAILABLE`; an unknown code raises
+  `VOUCHER_INVALID`/`VOUCHER_EXHAUSTED`.
+
+An agreed campaign will store its own price snapshot when the campaign slice
+lands, so later price changes never reprice a sold campaign.
+
+### Admin surface
+
+`/admin/ads-pricing` (Admin → Ads manager → Pricing & discounts):
+
+- **Products & prices** — create, edit, delete products; edit the duration/price
+  card; partner and premium percentages; commission flag; inventory cap.
+- **Discounts** — create, edit, deactivate, delete (used rules must be
+  deactivated), with channel scope, date window, usage caps and stacking.
+- **Price calculator** — product, duration, partner/first-time/bulk context,
+  voucher code and premium placement, with the server's breakdown.
+
+Every mutation is written to the audit log.
+
+### API
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/admin/ad-products` | Products with rate cards |
+| POST | `/admin/ad-products` | Create product + rates |
+| PUT | `/admin/ad-products/:id` | Update product, replace rates |
+| DELETE | `/admin/ad-products/:id` | Delete (reason required) |
+| GET | `/admin/ad-discounts` | Discount rules |
+| POST | `/admin/ad-discounts` | Create rule |
+| PUT | `/admin/ad-discounts/:id` | Update rule |
+| DELETE | `/admin/ad-discounts/:id` | Delete (reason required; blocked when used) |
+| POST | `/admin/ad-quote` | Server-side price quote |
+
+## Implemented: campaign commercial records (Phase One, slice 2)
+
+- `Advertiser` — the buying business, recorded by Advo staff. No login yet; the
+  row survives when self-service attaches a `userId` later.
+- `AdCampaign` commercial columns — `advertiserId`, `productKey`,
+  `durationDays`, `premiumPlacement`, `partnerResellerId`, and the agreed price
+  snapshot (`basePriceTzs`, `premiumSurchargeTzs`, `subtotalTzs`,
+  `discountTotalTzs`, `cashDueTzs`, `creditAppliedTzs`, `discountSnapshot`,
+  `agreedAt`).
+- `POST /admin/ad-quote` accepts `advertiserId` and `partnerResellerId`; when an
+  advertiser is known the server counts their campaigns for first-time/returning
+  eligibility instead of trusting the client.
+- Campaign create/update re-quotes on the server whenever commercial terms are
+  sent. Sending `commercial: null` on an edit keeps the agreed snapshot, so
+  changing the creative or the dates never reprices a sold campaign.
+- Admin surfaces: `/admin/advertisers` (business records with campaign counts)
+  and a "Commercial terms" section inside the campaign editor, with a
+  server-quoted price preview and an explicit "Re-agree the price" switch.
+
+## Implemented: campaign payments and activation (Phase One, slice 3)
+
+- `AdCampaignPayment` records money Advo actually received (cash, mobile money,
+  bank transfer, other) with a reference. The amount is fixed by the agreed
+  snapshot; the admin cannot type a different price.
+- New ledger accounts: `PLATFORM_CASH_RECEIVED` (asset),
+  `PLATFORM_ADVERTISING_DEFERRED` (liability) and `PLATFORM_ADVERTISING_REVENUE`.
+  Recording a payment debits cash and credits deferred revenue; going live moves
+  the amount to advertising revenue. Free credit never posts — it is not cash.
+- **A priced campaign cannot go live until a payment is confirmed.** A fully
+  credited campaign (`cashDue = 0`) may go live without cash.
+- Refunding reverses exactly the entries the payment produced (revenue if it had
+  been recognised, deferred otherwise) and pauses a live campaign.
+- Admin UI: payment state on every campaign card, a "Record payment" dialog
+  (method + reference), and a reasoned refund action.
+
+Revenue recognition is activation-based in this slice: the whole fee is
+recognised when the campaign goes live. Pro-rata recognition over the campaign
+period is a later refinement.
+
+## Next slices (in order)
+
+1. **Online payment link** — generate a Snippe payment link for a paid campaign,
+   confirm through the existing webhook inbox, and let the same
+   `AdCampaignPayment` row carry the provider reference. (Offline recording is
+   already in place.)
+2. **Seven captive-portal slots per hotspot** — slot inventory, reservation for
+   the whole campaign period before payment, release on expiry, and an internal
+   Advo slot when inventory is unsold.
+3. **Explore placement engine** — paid featured campaigns and organic/AI
+   listings in one configurable placement (reserved featured positions plus
+   sponsored inserts), with a rotation rule for competing campaigns.
+4. **Promotion request → campaign conversion** — the existing lead form becomes
+   the entry point to a paid, approved campaign without duplicating listings.
+5. **Advertiser accounts and self-service** — registration, ownership
+   verification, dashboard and renewals.
+6. **Partner referral commissions** — referral codes, commission policies per
+   partner package, free credits and reversals.
+7. **Analytics** — impression/click events (real visibility, not seven per page
+   view), campaign performance and the revenue dashboard.

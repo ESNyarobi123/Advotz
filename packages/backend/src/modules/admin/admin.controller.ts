@@ -1,5 +1,12 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, Res, UseGuards } from "@nestjs/common";
 import {
+  adCampaignPaymentInputSchema,
+  adDiscountInputSchema,
+  adDiscountUpdateSchema,
+  adProductInputSchema,
+  adProductUpdateSchema,
+  adQuoteInputSchema,
+  advertiserInputSchema,
   adminResellerUpdateSchema,
   adminSiteCreateSchema,
   adminSubscriptionUpdateSchema,
@@ -104,6 +111,27 @@ import { adminAgents, adminAgentDetail, adminOverview, adminResellerDetail, admi
 import { getSetting, setSetting, settingsOverview, SettingKey } from "../settings/settings.service.js";
 import { archivePlan, deletePlan, listPlans, previewPlan, publishPlan, setPlanActive, updatePlan, upsertPlan } from "../subscriptions/subscriptions.service.js";
 import { createCapacityTier, deleteCapacityTier, listCapacityTiers, updateCapacityTier } from "../subscriptions/capacity-tiers.service.js";
+import {
+  createAdDiscount,
+  createAdProduct,
+  deleteAdDiscount,
+  deleteAdProduct,
+  listAdDiscounts,
+  listAdProducts,
+  quoteAdPricing,
+  updateAdDiscount,
+  updateAdProduct,
+} from "../ads/pricing.service.js";
+import {
+  createAdvertiser,
+  deleteAdvertiser,
+  listAdvertisers,
+  updateAdvertiser,
+} from "../ads/advertisers.service.js";
+import {
+  recordCampaignPayment,
+  refundCampaignPayment,
+} from "../ads/campaign-payments.service.js";
 import {
   applyPlanMigration as applyPlanMigrationNow,
   cancelPlanMigration as cancelPlanMigrationRow,
@@ -374,6 +402,74 @@ export class AdminController {
     return deleteCapacityTier(a.id, key, parse(capacityTierDeleteSchema, body).reason);
   }
 
+  // ── Ads pricing ──
+  @Get("ad-products")
+  adProducts() {
+    return listAdProducts();
+  }
+
+  @Post("ad-products")
+  async createAdProduct(@CurrentUser() a: RequestActor, @Body() body: unknown) {
+    return createAdProduct(a.id, parse(adProductInputSchema, body));
+  }
+
+  @Put("ad-products/:id")
+  async updateAdProduct(@CurrentUser() a: RequestActor, @Param("id") productId: string, @Body() body: unknown) {
+    return updateAdProduct(a.id, id(productId), parse(adProductUpdateSchema, body));
+  }
+
+  @Delete("ad-products/:id")
+  async deleteAdProduct(@CurrentUser() a: RequestActor, @Param("id") productId: string, @Body() body: unknown) {
+    return deleteAdProduct(a.id, id(productId), parse(reasonSchema, body).reason);
+  }
+
+  @Get("ad-discounts")
+  adDiscounts() {
+    return listAdDiscounts();
+  }
+
+  @Post("ad-discounts")
+  async createAdDiscount(@CurrentUser() a: RequestActor, @Body() body: unknown) {
+    return createAdDiscount(a.id, parse(adDiscountInputSchema, body));
+  }
+
+  @Put("ad-discounts/:id")
+  async updateAdDiscount(@CurrentUser() a: RequestActor, @Param("id") discountId: string, @Body() body: unknown) {
+    return updateAdDiscount(a.id, id(discountId), parse(adDiscountUpdateSchema, body));
+  }
+
+  @Delete("ad-discounts/:id")
+  async deleteAdDiscount(@CurrentUser() a: RequestActor, @Param("id") discountId: string, @Body() body: unknown) {
+    return deleteAdDiscount(a.id, id(discountId), parse(reasonSchema, body).reason);
+  }
+
+  /** The server-side price calculation every screen and checkout must use. */
+  @Post("ad-quote")
+  adQuote(@Body() body: unknown) {
+    return quoteAdPricing(parse(adQuoteInputSchema, body));
+  }
+
+  // ── Advertisers ──
+  @Get("advertisers")
+  advertisers() {
+    return listAdvertisers();
+  }
+
+  @Post("advertisers")
+  async createAdvertiser(@CurrentUser() a: RequestActor, @Body() body: unknown) {
+    return createAdvertiser(a.id, parse(advertiserInputSchema, body));
+  }
+
+  @Put("advertisers/:id")
+  async updateAdvertiser(@CurrentUser() a: RequestActor, @Param("id") advertiserId: string, @Body() body: unknown) {
+    return updateAdvertiser(a.id, id(advertiserId), parse(advertiserInputSchema, body));
+  }
+
+  @Delete("advertisers/:id")
+  async deleteAdvertiser(@CurrentUser() a: RequestActor, @Param("id") advertiserId: string, @Body() body: unknown) {
+    return deleteAdvertiser(a.id, id(advertiserId), parse(reasonSchema, body).reason);
+  }
+
   // ── Plan version migrations (publish never moves a live subscriber on its own) ──
   @Get("plans/migrations")
   planMigrations(@Query("planId") planId?: string) {
@@ -429,6 +525,17 @@ export class AdminController {
   @Delete("campaigns/:id")
   endCampaign(@CurrentUser() a: RequestActor, @Param("id") campaignId: string, @Body() body: unknown) {
     return deleteCampaign(a.id, id(campaignId), parse(reasonSchema, body).reason);
+  }
+
+  /** Records money actually received; a paid campaign cannot go live without it. */
+  @Post("campaigns/:id/payments")
+  recordPayment(@CurrentUser() a: RequestActor, @Param("id") campaignId: string, @Body() body: unknown) {
+    return recordCampaignPayment(a.id, id(campaignId), parse(adCampaignPaymentInputSchema, body));
+  }
+
+  @Post("campaigns/:id/refund")
+  refundPayment(@CurrentUser() a: RequestActor, @Param("id") campaignId: string, @Body() body: unknown) {
+    return refundCampaignPayment(a.id, id(campaignId), parse(reasonSchema, body).reason);
   }
 
   // ── Customer promotion requests (guest-portal leads, across all resellers) ──

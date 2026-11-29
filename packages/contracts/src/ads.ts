@@ -64,6 +64,44 @@ export const adTargetingSchema = z
 
 export type AdTargeting = z.infer<typeof adTargetingSchema>;
 
+/**
+ * A business that buys advertising.
+ *
+ * Recorded by Advo staff in Phase One; a self-service login attaches later.
+ */
+export const advertiserInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    contactName: z.string().trim().max(80).nullable().default(null),
+    phone: z.string().trim().max(40).nullable().default(null),
+    email: z.string().trim().email().max(160).nullable().default(null),
+    notes: z.string().trim().max(500).default(""),
+    active: z.boolean().default(true),
+  })
+  .strict();
+
+export type AdvertiserInput = z.infer<typeof advertiserInputSchema>;
+
+/**
+ * The commercial terms of a paid campaign.
+ *
+ * The server re-quotes these on save; the client only chooses the product, the
+ * duration and the qualifying context. Prices are never sent from the browser.
+ */
+export const adCampaignCommercialSchema = z
+  .object({
+    advertiserId: uuidStringSchema,
+    productKey: z.string().trim().min(1).max(64),
+    durationDays: z.coerce.number().int().min(1).max(366),
+    premium: z.boolean().default(false),
+    /** An Advo Partner whose referral produced the sale, when there is one. */
+    partnerResellerId: uuidStringSchema.nullable().default(null),
+    voucherCode: z.string().trim().max(40).nullable().default(null),
+  })
+  .strict();
+
+export type AdCampaignCommercial = z.infer<typeof adCampaignCommercialSchema>;
+
 export const adCampaignInputSchema = z
   .object({
     name: z.string().trim().min(2).max(80),
@@ -74,6 +112,8 @@ export const adCampaignInputSchema = z
     targeting: adTargetingSchema.default({ resellerIds: [], siteIds: [] }),
     startsAt: z.coerce.date().nullable().default(null),
     endsAt: z.coerce.date().nullable().default(null),
+    /** Null keeps a house campaign (or the current terms when editing). */
+    commercial: adCampaignCommercialSchema.nullable().default(null),
   })
   .strict()
   .refine((value) => !value.startsAt || !value.endsAt || value.startsAt <= value.endsAt, {
@@ -90,6 +130,67 @@ export type DeliveredAdCampaign = {
   creative: AdCreative;
 };
 
+export const AD_PAYMENT_METHODS = [
+  "CASH",
+  "MOBILE_MONEY",
+  "BANK_TRANSFER",
+  "OTHER",
+] as const;
+export type AdPaymentMethod = (typeof AD_PAYMENT_METHODS)[number];
+export const adPaymentMethodSchema = z.enum(AD_PAYMENT_METHODS);
+
+export const AD_PAYMENT_STATES = ["CONFIRMED", "REFUNDED"] as const;
+export type AdPaymentState = (typeof AD_PAYMENT_STATES)[number];
+
+/** What the admin records when an advertiser has paid. */
+export const adCampaignPaymentInputSchema = z
+  .object({
+    method: adPaymentMethodSchema,
+    reference: z.string().trim().max(80).nullable().default(null),
+  })
+  .strict();
+
+export type AdCampaignPaymentInput = z.infer<
+  typeof adCampaignPaymentInputSchema
+>;
+
+export type AdCampaignPaymentView = {
+  id: string;
+  amountTzs: string;
+  creditAppliedTzs: string;
+  method: AdPaymentMethod;
+  reference: string | null;
+  state: AdPaymentState;
+  receivedAt: string;
+  recognizedAt: string | null;
+  refundedAt: string | null;
+  refundReason: string | null;
+};
+
+/**
+ * The campaign's billing position.
+ *
+ * `NOT_BILLABLE` is a house campaign; `CREDIT_ONLY` is a paid campaign granted
+ * entirely as free advertising, which needs no cash but still carries a price.
+ */
+export type AdCampaignPaymentState =
+  | "NOT_BILLABLE"
+  | "UNPAID"
+  | "PAID"
+  | "REFUNDED"
+  | "CREDIT_ONLY";
+
+/** One discount as it was applied when the campaign was agreed. */
+export type AgreedDiscount = {
+  id: string | null;
+  name: string;
+  kind: string;
+  amountTzs: string;
+  stackable: boolean;
+  isCredit: boolean;
+  source: "PARTNER" | "RULE";
+};
+
 /** One campaign as the admin screens read it back. */
 export type AdCampaignView = {
   id: string;
@@ -100,6 +201,23 @@ export type AdCampaignView = {
   targeting: AdTargeting;
   startsAt: string | null;
   endsAt: string | null;
+  /** Null for an Advo house campaign. */
+  advertiser: { id: string; name: string } | null;
+  productKey: string | null;
+  durationDays: number | null;
+  premiumPlacement: boolean;
+  partnerResellerId: string | null;
+  /** The agreed price snapshot; money is a decimal string on the wire. */
+  basePriceTzs: string | null;
+  premiumSurchargeTzs: string | null;
+  subtotalTzs: string | null;
+  discountTotalTzs: string | null;
+  cashDueTzs: string | null;
+  creditAppliedTzs: string | null;
+  discounts: AgreedDiscount[];
+  agreedAt: string | null;
+  paymentState: AdCampaignPaymentState;
+  payments: AdCampaignPaymentView[];
 };
 
 /**

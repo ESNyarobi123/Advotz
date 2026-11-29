@@ -3,9 +3,11 @@ import type { MessageKey } from "@advo/i18n";
 import {
   Activity,
   ArrowUpRight,
+  BadgeDollarSign,
   BookOpen,
   Briefcase,
   Building,
+  Building2,
   CreditCard,
   Cpu,
   Gauge,
@@ -58,6 +60,8 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/agents": UserCheck,
   "/admin/plans": Layers,
   "/admin/plan-tiers": Gauge,
+  "/admin/ads-pricing": BadgeDollarSign,
+  "/admin/advertisers": Building2,
   "/admin/commissions": TrendingUp,
   "/admin/controllers": Cpu,
   "/admin/network": Wifi,
@@ -131,6 +135,10 @@ export const SECTIONS: Record<Role, NavSection[]> = {
       item("/admin/payments", "nav.payments"),
       item("/admin/withdrawals", "nav.withdrawals"),
       item("/admin/ledger", "nav.ledger"),
+    ]),
+    section("ads", "nav.group.ads", [
+      item("/admin/advertisers", "nav.advertisers"),
+      item("/admin/ads-pricing", "nav.adsPricing"),
     ]),
     section("system", "nav.group.system", [
       item("/admin/listings", "nav.listings"),

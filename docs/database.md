@@ -13,6 +13,9 @@ PostgreSQL 16 with Prisma 6.19. The schema is `packages/db/prisma/schema.prisma`
 | `20261005090128_plan_version_migrations` | Plan version migrations for subscriptions already running |
 | `20261005212225_add_media_asset` | `MediaAsset`: uploaded portal images held as `bytea`, with checksum, dimensions and byte counts |
 | `20261129120000_capacity_tiers` | `CapacityTier`: the admin-managed capacity tiers (key, label, site/device/package caps, order, active), seeded with Starter, Growth, Business Pro and Enterprise |
+| `20261129130000_ad_pricing` | `AdProduct`, `AdProductRate`, `AdDiscount`: the advertising price catalogue, duration rates and discount/voucher rules, seeded with the six products from the pricing master plan |
+| `20261129140000_ad_campaign_commercial` | `Advertiser` and the campaign commercial columns (product, duration, partner, agreed price snapshot) |
+| `20261129150000_ad_campaign_payments` | `AdCampaignPayment` and the advertising ledger accounts (`PLATFORM_CASH_RECEIVED`, `PLATFORM_ADVERTISING_DEFERRED`, `PLATFORM_ADVERTISING_REVENUE`) |
 
 Apply them with `pnpm db:migrate:deploy`. In Docker, the one-shot `migrate` service runs this before the API starts. `GET /health/ready` reports `database: "unmigrated"` (HTTP 503) when no finished migration is recorded.
 
@@ -27,6 +30,7 @@ Apply them with `pnpm db:migrate:deploy`. In Docker, the one-shot `migrate` serv
 
 Identity: `User`, `AuthSession`, `VerificationToken`, `Reseller`, `Agent`, `Lead`, `ResellerInvitation`, `ReferralAttribution`, `AuditEvent`.
 Platform: `CapacityTier` (admin-managed capacity per plan tier; plans store its `key`), `PlatformPlan`, `Subscription`, `SubscriptionInvoice`, `SystemSetting`.
+Advertising: `Advertiser` (buying businesses), `AdCampaign` (campaigns, targeting and the agreed price snapshot), `AdCampaignPayment` (recorded payments and revenue recognition), `AdProduct` (price catalogue), `AdProductRate` (duration/price card), `AdDiscount` (rules and vouchers), `PromotionRequest` (guest leads).
 Network: `Controller`, `ControllerCapability`, `Site`, `ControllerSiteMapping`, `DeviceClaim`, `Device`, `NetworkOperation`, `NetworkSession`.
 Catalog and sales: `WifiPackage`, `PackageRevision` (immutable price and limit snapshot), `PackageSiteAssignment`, `Customer`, `PortalContext`, `Order`, `PaymentAttempt`, `WebhookInboxEvent`, `VoucherGroup`, `Voucher`.
 Access: `AccessGrant` (the entitlement), `AccessGrantDevice` (the authorization of one MAC under it).

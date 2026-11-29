@@ -124,6 +124,7 @@ const baseEn = {
   "nav.group.partners": "Partners",
   "nav.group.network": "Network",
   "nav.group.finance": "Finance",
+  "nav.group.ads": "Ads manager",
   "nav.group.system": "System",
   "nav.group.business": "Business",
   "nav.group.customers": "Clients",
@@ -160,6 +161,8 @@ const baseEn = {
   "nav.listings": "Our Explore",
   "nav.hotspots": "Our Hotspots",
   "nav.campaigns": "Ad campaigns",
+  "nav.adsPricing": "Pricing & discounts",
+  "nav.advertisers": "Advertisers",
   "nav.promotionRequests": "Promotion requests",
 
   // ── Session shell ────────────────────────────────────────────────────────
@@ -1199,6 +1202,7 @@ const baseSw: Record<BaseMessageKey, string> = {
   "nav.group.partners": "Washirika",
   "nav.group.network": "Mtandao",
   "nav.group.finance": "Fedha",
+  "nav.group.ads": "Meneja wa Matangazo",
   "nav.group.system": "Mfumo",
   "nav.group.business": "Biashara",
   "nav.group.customers": "Wateja",
@@ -1235,6 +1239,8 @@ const baseSw: Record<BaseMessageKey, string> = {
   "nav.listings": "Explore Yetu",
   "nav.hotspots": "Hotspots Zetu",
   "nav.campaigns": "Kampeni za matangazo",
+  "nav.adsPricing": "Bei & punguzo",
+  "nav.advertisers": "Watangazaji",
   "nav.promotionRequests": "Maombi ya matangazo",
 
   "shell.sessionFailed": "Imeshindwa kupakia kipindi chako: {reason}",

@@ -200,6 +200,7 @@ model Reseller {
   grants         AccessGrant[]
   accruals       CommissionAccrual[]
   promotions     PromotionRequest[]
+  adCampaigns    AdCampaign[]
 
   @@index([status])
 }
@@ -1285,6 +1286,9 @@ enum LedgerAccountType {
   AGENT_AVAILABLE_PAYABLE
   WITHDRAWAL_RESERVE
   PAYOUT_CLEARING
+  PLATFORM_CASH_RECEIVED
+  PLATFORM_ADVERTISING_DEFERRED
+  PLATFORM_ADVERTISING_REVENUE
 }
 
 enum NormalBalance {
@@ -1735,6 +1739,30 @@ enum AdCampaignStatus {
  * `REQUIRED` placement can collapse honestly when nothing matches, rather than
  * rendering an empty card.
  */
+/**
+ * A business that buys advertising.
+ *
+ * Phase One has no advertiser login: Advo staff record the business and create
+ * its campaigns by hand. A `userId` link for self-service arrives with that
+ * slice, so the commercial history stored here survives the change.
+ */
+model Advertiser {
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String
+  contactName      String?
+  phone            String?
+  email            String?
+  notes            String   @default("")
+  active           Boolean  @default(true)
+  createdByUserId  String?  @db.Uuid
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  campaigns AdCampaign[]
+
+  @@index([active, name])
+}
+
 model AdCampaign {
   id              String           @id @default(uuid()) @db.Uuid
   name            String
@@ -1747,12 +1775,190 @@ model AdCampaign {
   targeting       Json             @default("{}")
   startsAt        DateTime?
   endsAt          DateTime?
+  /// The buying business; null for an Advo house campaign.
+  advertiserId    String?          @db.Uuid
+  advertiser      Advertiser?      @relation(fields: [advertiserId], references: [id], onDelete: SetNull)
+  /// Permanent key from the price catalogue; null for a house campaign.
+  productKey      String?
+  durationDays    Int?
+  /// Whether the premium/first placement was bought.
+  premiumPlacement Boolean         @default(false)
+  /// The Advo Partner whose referral produced the sale, when there is one.
+  partnerResellerId String?        @db.Uuid
+  partnerReseller   Reseller?      @relation(fields: [partnerResellerId], references: [id], onDelete: SetNull)
+  /**
+   * The price that was agreed when the campaign was sold.
+   *
+   * A snapshot, not a link: a later catalogue change must never reprice a
+   * campaign that has already been agreed with the advertiser.
+   */
+  basePriceTzs        BigInt?
+  premiumSurchargeTzs BigInt?
+  subtotalTzs         BigInt?
+  discountTotalTzs    BigInt?
+  cashDueTzs          BigInt?
+  creditAppliedTzs    BigInt?
+  /// The discounts applied at agreement time, as the quote returned them.
+  discountSnapshot    Json         @default("[]")
+  agreedAt            DateTime?
   createdByUserId String?          @db.Uuid
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
+  payments AdCampaignPayment[]
+
   @@index([status, startsAt, endsAt])
   @@index([placements])
+  @@index([advertiserId, createdAt])
+  @@index([partnerResellerId])
+}
+
+/// How an advertiser paid for a campaign.
+enum AdPaymentMethod {
+  CASH
+  MOBILE_MONEY
+  BANK_TRANSFER
+  OTHER
+}
+
+enum AdPaymentState {
+  CONFIRMED
+  REFUNDED
+}
+
+/**
+ * A recorded payment for a paid advertising campaign.
+ *
+ * Phase One records money Advo actually received (mobile money, bank or cash)
+ * with a reference; the online payment link attaches to this same row later.
+ * A campaign with a cash price cannot go live until a CONFIRMED payment exists.
+ */
+model AdCampaignPayment {
+  id                String          @id @default(uuid()) @db.Uuid
+  campaignId        String          @db.Uuid
+  campaign          AdCampaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  /// Cash received; free credit is never counted here.
+  amountTzs         BigInt
+  creditAppliedTzs  BigInt          @default(0)
+  method            AdPaymentMethod
+  reference         String?
+  state             AdPaymentState  @default(CONFIRMED)
+  receivedAt        DateTime
+  /// When the deferred amount was moved to advertising revenue (campaign went live).
+  recognizedAt      DateTime?
+  refundedAt        DateTime?
+  refundReason      String?
+  confirmedByUserId String?         @db.Uuid
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([campaignId, state])
+}
+
+/// The five distribution channels the one advertising engine sells.
+enum AdChannel {
+  CAPTIVE_PORTAL
+  PROMOTIONS
+  EVENTS
+  HOLIDAYS
+  JOBS
+}
+
+/// Who may redeem a discount rule.
+enum AdDiscountEligibility {
+  ALL
+  PARTNER
+  FIRST_TIME
+  RETURNING
+  BULK
+  VOUCHER
+  NEGOTIATED
+}
+
+enum AdDiscountKind {
+  PERCENTAGE
+  FIXED
+}
+
+/**
+ * An advertising product in the central price catalogue.
+ *
+ * Prices are never hard-coded in the app: an Admin edits this table and every
+ * quote, campaign and invoice uses the row that was live at the time. The
+ * `key` is what a campaign stores, so it is permanent — rename the label, not
+ * the key.
+ */
+model AdProduct {
+  id                  String    @id @default(uuid()) @db.Uuid
+  /// Permanent, lowercase identifier used by campaigns and quotes.
+  key                 String    @unique
+  name                String
+  channel             AdChannel
+  /// Added when the campaign takes the premium/first placement (basis points).
+  premiumSurchargeBps Int       @default(0)
+  /// Automatic discount for an Advo Partner, before any other rule (basis points).
+  partnerDiscountBps  Int       @default(0)
+  /// Whether a sale of this product can earn a partner referral commission.
+  commissionEligible  Boolean   @default(true)
+  /// null = unlimited inventory; the slot engine enforces the real cap later.
+  maxInventory        Int?
+  active              Boolean   @default(true)
+  sortOrder           Int       @default(0)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  rates AdProductRate[]
+
+  @@index([channel, active, sortOrder])
+}
+
+/// One duration and its standard price. A missing duration is simply not sold.
+model AdProductRate {
+  id           String @id @default(uuid()) @db.Uuid
+  productId    String @db.Uuid
+  durationDays Int
+  priceTzs     BigInt
+  active       Boolean @default(true)
+
+  product AdProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, durationDays])
+}
+
+/**
+ * A discount rule or voucher.
+ *
+ * Only one non-stacking discount applies to a quote (the highest eligible one);
+ * an Admin opts a rule into stacking explicitly. `isCredit` marks free
+ * advertising, whose value is never counted as cash revenue.
+ */
+model AdDiscount {
+  id             String                @id @default(uuid()) @db.Uuid
+  /// Voucher or negotiated-price code; null for automatic rules.
+  code           String?               @unique
+  name           String
+  kind           AdDiscountKind
+  /// Basis points for PERCENTAGE (10000 = 100%).
+  valueBps       Int?
+  /// Whole TZS for FIXED.
+  amountTzs      BigInt?
+  eligibility    AdDiscountEligibility @default(ALL)
+  /// Empty = every channel.
+  channels       AdChannel[]           @default([])
+  startsAt       DateTime?
+  endsAt         DateTime?
+  maxUses        Int?
+  usedCount      Int                   @default(0)
+  /// Caps the discount even when the percentage would be higher.
+  maxDiscountTzs BigInt?
+  stackable      Boolean               @default(false)
+  isCredit       Boolean               @default(false)
+  active         Boolean               @default(true)
+  createdByUserId String?              @db.Uuid
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  @@index([active, startsAt, endsAt])
 }
 
 /// How a stored asset is used. Kept as a plain string so a new upload surface

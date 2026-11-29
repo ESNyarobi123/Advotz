@@ -1,9 +1,81 @@
-import type { AdCampaignInput } from "@advo/contracts";
-import { prisma } from "@advo/db";
+import type {
+  AdCampaignCommercial,
+  AdCampaignInput,
+} from "@advo/contracts";
+import { prisma, type Prisma } from "@advo/db";
 import { audit } from "../../common/events.js";
-import { notFound } from "../../common/errors.js";
+import { badRequest, notFound } from "../../common/errors.js";
+import { quoteAdPricing } from "../ads/pricing.service.js";
+import { recognizeCampaignRevenue } from "../ads/campaign-payments.service.js";
 import { assertCampaignPlacements, campaignView } from "./entitlements.service.js";
 import { bumpCampaignGeneration } from "./portal-cache.js";
+
+const campaignIncludes = {
+  advertiser: { select: { id: true, name: true } },
+  payments: { orderBy: { createdAt: "desc" } },
+} as const;
+
+/** A campaign with a cash price cannot go live until the money is recorded. */
+async function assertPaidBeforeActivation(
+  tx: Prisma.TransactionClient,
+  campaign: { id: string; cashDueTzs: bigint | null },
+) {
+  if (campaign.cashDueTzs === null || campaign.cashDueTzs <= 0n) return;
+  const paid = await tx.adCampaignPayment.count({
+    where: { campaignId: campaign.id, state: "CONFIRMED" },
+  });
+  if (paid === 0) {
+    badRequest("Record the campaign payment before activating it");
+  }
+}
+
+/**
+ * Turns the chosen product into the price that will be stored on the campaign.
+ *
+ * The quote runs on the server; the snapshot is what the advertiser agreed to,
+ * so a later catalogue change reprices new campaigns only.
+ */
+async function commercialSnapshot(commercial: AdCampaignCommercial) {
+  const advertiser = await prisma.advertiser.findUnique({
+    where: { id: commercial.advertiserId },
+    select: { id: true, active: true, name: true },
+  });
+  if (!advertiser) notFound("Advertiser not found");
+  if (!advertiser.active) {
+    badRequest(
+      `"${advertiser.name}" is inactive; reactivate it before creating a campaign`,
+    );
+  }
+
+  const quote = await quoteAdPricing({
+    productKey: commercial.productKey,
+    durationDays: commercial.durationDays,
+    premium: commercial.premium,
+    buyer: { partner: false, priorCampaigns: 0, quantity: 1 },
+    advertiserId: commercial.advertiserId,
+    partnerResellerId: commercial.partnerResellerId,
+    voucherCode: commercial.voucherCode,
+  });
+
+  return {
+    advertiserId: commercial.advertiserId,
+    productKey: quote.productKey,
+    durationDays: quote.durationDays,
+    premiumPlacement: quote.premium,
+    partnerResellerId: commercial.partnerResellerId,
+    basePriceTzs: quote.basePriceTzs,
+    premiumSurchargeTzs: quote.premiumSurchargeTzs,
+    subtotalTzs: quote.subtotalTzs,
+    discountTotalTzs: quote.discountTotalTzs,
+    cashDueTzs: quote.cashDueTzs,
+    creditAppliedTzs: quote.creditAppliedTzs,
+    discountSnapshot: quote.discounts.map((discount) => ({
+      ...discount,
+      amountTzs: discount.amountTzs.toString(),
+    })) as unknown as Prisma.InputJsonValue,
+    agreedAt: new Date(),
+  };
+}
 
 /**
  * Ad campaign authoring (Admin only).
@@ -21,12 +93,24 @@ async function findCampaign(campaignId: string) {
 }
 
 export async function listCampaigns() {
-  const rows = await prisma.adCampaign.findMany({ orderBy: { createdAt: "desc" }, take: 200 });
+  const rows = await prisma.adCampaign.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    include: campaignIncludes,
+  });
   return rows.map(campaignView);
 }
 
 export async function createCampaign(adminUserId: string, input: AdCampaignInput) {
   assertCampaignPlacements(input.placements);
+  const commercial = input.commercial
+    ? await commercialSnapshot(input.commercial)
+    : null;
+  if (input.status === "ACTIVE" && commercial && commercial.cashDueTzs > 0n) {
+    badRequest(
+      "Save the campaign as a draft, record the payment, then activate it",
+    );
+  }
   const row = await prisma.$transaction(async (tx) => {
     const created = await tx.adCampaign.create({
       data: {
@@ -38,14 +122,21 @@ export async function createCampaign(adminUserId: string, input: AdCampaignInput
         startsAt: input.startsAt,
         endsAt: input.endsAt,
         createdByUserId: adminUserId,
+        ...(commercial ?? {}),
       },
+      include: campaignIncludes,
     });
     await audit(tx, {
       actorUserId: adminUserId,
       action: "ad_campaign.created",
       targetType: "AdCampaign",
       targetId: created.id,
-      metadata: { name: created.name, placements: created.placements, status: created.status },
+      metadata: {
+        name: created.name,
+        placements: created.placements,
+        status: created.status,
+        cashDueTzs: commercial?.cashDueTzs.toString() ?? null,
+      },
     });
     return created;
   });
@@ -57,7 +148,18 @@ export async function createCampaign(adminUserId: string, input: AdCampaignInput
 export async function updateCampaign(adminUserId: string, campaignId: string, input: AdCampaignInput) {
   assertCampaignPlacements(input.placements);
   const existing = await findCampaign(campaignId);
+  // A null commercial means "keep the terms that were agreed"; changing the
+  // creative or the dates must never silently reprice a sold campaign.
+  const commercial = input.commercial
+    ? await commercialSnapshot(input.commercial)
+    : null;
   const row = await prisma.$transaction(async (tx) => {
+    if (input.status === "ACTIVE") {
+      await assertPaidBeforeActivation(tx, {
+        id: campaignId,
+        cashDueTzs: commercial?.cashDueTzs ?? existing.cashDueTzs,
+      });
+    }
     const updated = await tx.adCampaign.update({
       where: { id: campaignId },
       data: {
@@ -68,16 +170,31 @@ export async function updateCampaign(adminUserId: string, campaignId: string, in
         targeting: input.targeting,
         startsAt: input.startsAt,
         endsAt: input.endsAt,
+        ...(commercial ?? {}),
       },
+      include: campaignIncludes,
     });
+    if (input.status === "ACTIVE" && existing.status !== "ACTIVE") {
+      await recognizeCampaignRevenue(tx, campaignId);
+    }
     await audit(tx, {
       actorUserId: adminUserId,
       action: "ad_campaign.updated",
       targetType: "AdCampaign",
       targetId: campaignId,
-      metadata: { from: existing.status, to: updated.status, placements: updated.placements },
+      metadata: {
+        from: existing.status,
+        to: updated.status,
+        placements: updated.placements,
+        cashDueTzs: commercial?.cashDueTzs.toString() ?? existing.cashDueTzs?.toString() ?? null,
+      },
     });
-    return updated;
+    // Recognition updates the payment rows after the campaign write, so the
+    // response reads them again rather than returning the pre-recognition view.
+    return tx.adCampaign.findUniqueOrThrow({
+      where: { id: campaignId },
+      include: campaignIncludes,
+    });
   });
   // A campaign write changes what every portal may be served next.
   bumpCampaignGeneration();
@@ -94,6 +211,7 @@ export async function deleteCampaign(adminUserId: string, campaignId: string, re
     const updated = await tx.adCampaign.update({
       where: { id: campaignId },
       data: { status: "ENDED" },
+      include: campaignIncludes,
     });
     await audit(tx, {
       actorUserId: adminUserId,
@@ -116,7 +234,16 @@ export async function setCampaignStatus(adminUserId: string, campaignId: string,
     assertCampaignPlacements(existing.placements);
   }
   const row = await prisma.$transaction(async (tx) => {
-    const updated = await tx.adCampaign.update({ where: { id: campaignId }, data: { status } });
+    if (status === "ACTIVE") {
+      await assertPaidBeforeActivation(tx, existing);
+    }
+    await tx.adCampaign.update({
+      where: { id: campaignId },
+      data: { status },
+    });
+    if (status === "ACTIVE" && existing.status !== "ACTIVE") {
+      await recognizeCampaignRevenue(tx, campaignId);
+    }
     await audit(tx, {
       actorUserId: adminUserId,
       action: "ad_campaign.status",
@@ -124,7 +251,10 @@ export async function setCampaignStatus(adminUserId: string, campaignId: string,
       targetId: campaignId,
       metadata: { status, reason },
     });
-    return updated;
+    return tx.adCampaign.findUniqueOrThrow({
+      where: { id: campaignId },
+      include: campaignIncludes,
+    });
   });
   // A campaign write changes what every portal may be served next.
   bumpCampaignGeneration();

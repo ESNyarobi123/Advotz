@@ -10,7 +10,9 @@ import {
   resolveAllVisibility,
   sitePortalPreferenceWithDefaults,
   visibilityPreferencesSchema,
+  type AdCampaignPaymentState,
   type AdCampaignStatus,
+  type AdCampaignView,
   type AdCreative,
   type AdTargeting,
   type CommercialPromise,
@@ -27,7 +29,7 @@ import {
   type VisibilityKey,
   type VisibilityPreferences,
 } from "@advo/contracts";
-import { prisma, type AdCampaign, type PlatformPlan, type Prisma, type Site, type SitePortalPreference as SitePortalPreferenceRow, type Subscription } from "@advo/db";
+import { prisma, type AdCampaign, type AdCampaignPayment, type PlatformPlan, type Prisma, type Site, type SitePortalPreference as SitePortalPreferenceRow, type Subscription } from "@advo/db";
 import { audit } from "../../common/events.js";
 import { badRequest, forbidden, tenantDenied } from "../../common/errors.js";
 import { invalidatePortalCache } from "./portal-cache.js";
@@ -727,7 +729,34 @@ function nextCampaignBoundary(campaigns: ReadonlyArray<{ startsAt?: Date | null;
 }
 
 /** Admin-facing read, with JSON columns narrowed to their contract types. */
-export function campaignView(row: AdCampaign) {
+export function campaignView(
+  row: AdCampaign & {
+    advertiser?: { id: string; name: string } | null;
+    payments?: AdCampaignPayment[];
+  },
+) {
+  const payments = (row.payments ?? []).map((payment) => ({
+    id: payment.id,
+    amountTzs: payment.amountTzs.toString(),
+    creditAppliedTzs: payment.creditAppliedTzs.toString(),
+    method: payment.method,
+    reference: payment.reference,
+    state: payment.state,
+    receivedAt: payment.receivedAt.toISOString(),
+    recognizedAt: payment.recognizedAt?.toISOString() ?? null,
+    refundedAt: payment.refundedAt?.toISOString() ?? null,
+    refundReason: payment.refundReason,
+  }));
+  const confirmed = payments.some((payment) => payment.state === "CONFIRMED");
+  const refunded = payments.some((payment) => payment.state === "REFUNDED");
+  let paymentState: AdCampaignPaymentState = "NOT_BILLABLE";
+  if (row.cashDueTzs !== null) {
+    if (confirmed) paymentState = "PAID";
+    else if (refunded) paymentState = "REFUNDED";
+    else if (row.cashDueTzs === 0n) paymentState = "CREDIT_ONLY";
+    else paymentState = "UNPAID";
+  }
+
   return {
     id: row.id,
     name: row.name,
@@ -737,6 +766,23 @@ export function campaignView(row: AdCampaign) {
     targeting: (row.targeting ?? { resellerIds: [], siteIds: [] }) as AdTargeting,
     startsAt: row.startsAt?.toISOString() ?? null,
     endsAt: row.endsAt?.toISOString() ?? null,
+    advertiser: row.advertiser
+      ? { id: row.advertiser.id, name: row.advertiser.name }
+      : null,
+    productKey: row.productKey,
+    durationDays: row.durationDays,
+    premiumPlacement: row.premiumPlacement,
+    partnerResellerId: row.partnerResellerId,
+    basePriceTzs: row.basePriceTzs?.toString() ?? null,
+    premiumSurchargeTzs: row.premiumSurchargeTzs?.toString() ?? null,
+    subtotalTzs: row.subtotalTzs?.toString() ?? null,
+    discountTotalTzs: row.discountTotalTzs?.toString() ?? null,
+    cashDueTzs: row.cashDueTzs?.toString() ?? null,
+    creditAppliedTzs: row.creditAppliedTzs?.toString() ?? null,
+    discounts: row.discountSnapshot as unknown as AdCampaignView["discounts"],
+    agreedAt: row.agreedAt?.toISOString() ?? null,
+    paymentState,
+    payments,
   };
 }
 
