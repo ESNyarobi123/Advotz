@@ -1053,6 +1053,61 @@ export const adminScreensEn = {
   "admin.plans.adFreeOk":
     "Every sponsored and discovery placement is disabled — the Ad Free promise holds.",
 
+  // ── Plans · capacity tiers ───────────────────────────────────────────────
+  "admin.tiers.eyebrow": "Platform · Capacity",
+  "admin.tiers.title": "Capacity tiers",
+  "admin.tiers.description":
+    "Each tier owns the sites, access points and packages a plan may offer. Plans tagged with a tier must match its numbers before they can be published.",
+  "admin.tiers.new": "New tier",
+  "admin.tiers.empty": "No capacity tiers yet.",
+  "admin.tiers.state.active": "Active",
+  "admin.tiers.state.inactive": "Inactive",
+  "admin.tiers.card.order": "Order {order}",
+  "admin.tiers.card.plans": "{count} plan(s) use this tier",
+  "admin.tiers.action.edit": "Edit",
+  "admin.tiers.action.deactivate": "Deactivate",
+  "admin.tiers.action.activate": "Activate",
+  "admin.tiers.action.delete": "Delete",
+  "admin.tiers.delete.inUse":
+    "Used by {count} plan(s) — deactivate it instead, or move those plans first.",
+  "admin.tiers.delete.title": "Delete capacity tier",
+  "admin.tiers.delete.note":
+    "The tier is removed from the list. No plan may still reference it.",
+  "admin.tiers.delete.reasonLabel": "Reason",
+  "admin.tiers.delete.reasonPlaceholder": "Why this tier is being removed",
+  "admin.tiers.delete.tooShort": "Give a reason of at least 3 characters.",
+  "admin.tiers.delete.success": "Tier “{label}” deleted.",
+  "admin.tiers.deactivated":
+    "Tier “{label}” is no longer offered for new plans.",
+  "admin.tiers.activated": "Tier “{label}” is offered for new plans again.",
+  "admin.tiers.capacityNote":
+    "Changing a tier's capacity does not rewrite plans already published on it; edit each affected plan to match, or it will fail validation on its next publish.",
+  "admin.tiers.form.titleCreate": "New capacity tier",
+  "admin.tiers.form.titleEdit": "Edit {label}",
+  "admin.tiers.form.description":
+    "The key is permanent; the label, capacity, order and availability can change at any time.",
+  "admin.tiers.form.key": "Key",
+  "admin.tiers.form.keyHint":
+    "Lowercase letters, digits and dashes. It is stored on every plan, so it never changes.",
+  "admin.tiers.form.label": "Label",
+  "admin.tiers.form.sites": "Sites",
+  "admin.tiers.form.devices": "Access points",
+  "admin.tiers.form.packages": "Active packages per site",
+  "admin.tiers.form.limitHint": "Blank means unlimited.",
+  "admin.tiers.form.sortOrder": "Order",
+  "admin.tiers.form.sortHint": "Lower numbers sell first.",
+  "admin.tiers.form.active": "Offered for new plans",
+  "admin.tiers.form.error.label": "Give the tier a label.",
+  "admin.tiers.form.error.limit":
+    "Use a whole number of 1 or more, or leave the field blank.",
+  "admin.tiers.form.error.key":
+    "The key needs 2–32 lowercase letters, digits or dashes.",
+  "admin.tiers.form.submitCreate": "Create tier",
+  "admin.tiers.form.submitEdit": "Save changes",
+  "admin.tiers.form.cancel": "Cancel",
+  "admin.tiers.form.successCreate": "Tier “{label}” created.",
+  "admin.tiers.form.successEdit": "Tier “{label}” saved.",
+
   // ── Plans · version migrations ───────────────────────────────────────────
   "admin.plans.migration.action": "Migrate subscribers",
   "admin.plans.migration.title": "Move subscribers onto {plan}",
@@ -4067,6 +4122,62 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.plans.publishSuccess": "Imechapishwa {name} v{version}",
   "admin.plans.adFreeOk":
     "Nafasi zote zilizodhaminiwa na za ugunduzi zimezimwa — ahadi ya Bila Matangazo inasimama.",
+
+  // ── Plans · capacity tiers ───────────────────────────────────────────────
+  "admin.tiers.eyebrow": "Jukwaa · Uwezo",
+  "admin.tiers.title": "Viwango vya uwezo",
+  "admin.tiers.description":
+    "Kila kiwango kinamiliki tovuti, vituo vya mtandao na vifurushi ambavyo mpango unaweza kutoa. Mipango yenye kiwango lazima ilingane na namba zake kabla ya kuchapishwa.",
+  "admin.tiers.new": "Kiwango kipya",
+  "admin.tiers.empty": "Hakuna viwango vya uwezo bado.",
+  "admin.tiers.state.active": "Kinatumika",
+  "admin.tiers.state.inactive": "Hakitatumika",
+  "admin.tiers.card.order": "Nafasi {order}",
+  "admin.tiers.card.plans": "Mipango {count} inatumia kiwango hiki",
+  "admin.tiers.action.edit": "Badilisha",
+  "admin.tiers.action.deactivate": "Zima",
+  "admin.tiers.action.activate": "Washa",
+  "admin.tiers.action.delete": "Futa",
+  "admin.tiers.delete.inUse":
+    "Kinatumiwa na mipango {count} — kizime badala yake, au hamisha mipango hiyo kwanza.",
+  "admin.tiers.delete.title": "Futa kiwango cha uwezo",
+  "admin.tiers.delete.note":
+    "Kiwango kitaondolewa kwenye orodha. Hakuna mpango unaoweza kuendelea kukitumia.",
+  "admin.tiers.delete.reasonLabel": "Sababu",
+  "admin.tiers.delete.reasonPlaceholder": "Kwa nini kiwango hiki kinaondolewa",
+  "admin.tiers.delete.tooShort": "Toa sababu ya angalau herufi 3.",
+  "admin.tiers.delete.success": "Kiwango “{label}” kimefutwa.",
+  "admin.tiers.deactivated":
+    "Kiwango “{label}” hakitolewi tena kwa mipango mipya.",
+  "admin.tiers.activated":
+    "Kiwango “{label}” kinatolewa tena kwa mipango mipya.",
+  "admin.tiers.capacityNote":
+    "Kubadilisha uwezo wa kiwango hakuandiki upya mipango iliyochapishwa tayari; badilisha kila mpango ulioathirika uilingane, vinginevyo utashindwa kuhakikiwa unapochapishwa tena.",
+  "admin.tiers.form.titleCreate": "Kiwango kipya cha uwezo",
+  "admin.tiers.form.titleEdit": "Badilisha {label}",
+  "admin.tiers.form.description":
+    "Ufunguo haubadiliki; jina, uwezo, nafasi na upatikanaji vinaweza kubadilika wakati wowote.",
+  "admin.tiers.form.key": "Ufunguo",
+  "admin.tiers.form.keyHint":
+    "Herufi ndogo, tarakimu na alama ya mkato. Huhifadhiwa kwenye kila mpango, kwa hiyo haubadiliki.",
+  "admin.tiers.form.label": "Jina",
+  "admin.tiers.form.sites": "Tovuti",
+  "admin.tiers.form.devices": "Vituo vya mtandao",
+  "admin.tiers.form.packages": "Vifurushi vinavyotumika kwa kila tovuti",
+  "admin.tiers.form.limitHint": "Acha wazi kwa bila kikomo.",
+  "admin.tiers.form.sortOrder": "Nafasi",
+  "admin.tiers.form.sortHint": "Namba ndogo huuzwa kwanza.",
+  "admin.tiers.form.active": "Inatolewa kwa mipango mipya",
+  "admin.tiers.form.error.label": "Ipe kiwango jina.",
+  "admin.tiers.form.error.limit":
+    "Tumia namba kamili ya 1 au zaidi, au acha sehemu wazi.",
+  "admin.tiers.form.error.key":
+    "Ufunguo unahitaji herufi ndogo, tarakimu au alama ya mkato 2–32.",
+  "admin.tiers.form.submitCreate": "Unda kiwango",
+  "admin.tiers.form.submitEdit": "Hifadhi mabadiliko",
+  "admin.tiers.form.cancel": "Ghairi",
+  "admin.tiers.form.successCreate": "Kiwango “{label}” kimeundwa.",
+  "admin.tiers.form.successEdit": "Kiwango “{label}” kimehifadhiwa.",
 
   // ── Plans · version migrations ───────────────────────────────────────────
   "admin.plans.migration.action": "Hamisha wateja",

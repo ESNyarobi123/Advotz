@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatDateTime, formatTzs } from "@advo/api-client";
+import type { PlanTier } from "@advo/contracts";
 import { Notice, StatusChip } from "@advo/ui";
 import {
   ArrowDown,
@@ -80,6 +81,7 @@ export function ResellerSubscriptionScreen() {
     "/reseller/subscription?view=summary",
   );
   const plans = useResource<Plan[]>("/reseller/plans");
+  const tiers = useResource<PlanTier[]>("/reseller/plan-tiers");
   const current = subscription.data;
   const now = useSubscriptionClock(current?.asOf);
   const [selected, setSelected] = useState<Plan | null>(null);
@@ -88,8 +90,9 @@ export function ResellerSubscriptionScreen() {
   const [checkouts, setCheckouts] = useState(() => savedCheckouts(user.id));
   const { reload } = subscription;
   const catalog = useMemo(
-    () => (plans.data ? buildCatalog(plans.data) : null),
-    [plans.data],
+    () =>
+      plans.data ? buildCatalog(plans.data, tiers.data ?? undefined) : null,
+    [plans.data, tiers.data],
   );
 
   useEffect(() => {

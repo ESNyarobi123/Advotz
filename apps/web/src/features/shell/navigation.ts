@@ -8,6 +8,7 @@ import {
   Building,
   CreditCard,
   Cpu,
+  Gauge,
   HelpCircle,
   Inbox,
   Layers,
@@ -56,6 +57,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/resellers": Building,
   "/admin/agents": UserCheck,
   "/admin/plans": Layers,
+  "/admin/plan-tiers": Gauge,
   "/admin/commissions": TrendingUp,
   "/admin/controllers": Cpu,
   "/admin/network": Wifi,
@@ -118,6 +120,7 @@ export const SECTIONS: Record<Role, NavSection[]> = {
       item("/admin/resellers", "nav.resellers"),
       item("/admin/agents", "nav.agents"),
       item("/admin/plans", "nav.plans"),
+      item("/admin/plan-tiers", "nav.planTiers"),
       item("/admin/commissions", "nav.commissions"),
     ]),
     section("network", "nav.group.network", [

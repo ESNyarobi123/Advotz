@@ -221,43 +221,62 @@ export const planTypeSchema = z.enum(PLAN_TYPES);
 /**
  * A capacity tier: the first axis of the catalog.
  *
- * Capacity lives here rather than on the individual plan so the promise "same
- * package, same capacity" cannot silently drift: both options of a tier are
- * validated against the same numbers, and an admin cannot publish Starter with
- * Growth's limits.
+ * Capacity belongs to the tier rather than to the individual plan so the promise
+ * "same package, same capacity" cannot silently drift: both options of a tier
+ * are validated against the tier's numbers.
  *
- * `enterprise` carries `null` limits, which is how every other limit in this
- * codebase spells "agreed/unlimited" — never `0`.
+ * The admin owns the live list (`CapacityTier` in the database) and can rename a
+ * tier, change its capacity, reorder, deactivate or delete it. `null` limits
+ * mean unlimited — never `0`.
  */
 export type PlanTier = {
   key: string;
-  /** Display label until an admin renames the tier in the dashboard. */
+  /** Display label; the admin screen renames a tier here. */
   label: string;
   limits: PlanLimits;
+  /** Ascending catalog order. */
+  sortOrder: number;
+  /** Inactive tiers stay valid for existing plans but leave the editor picker. */
+  active: boolean;
 };
 
-export const PLAN_TIERS: readonly PlanTier[] = [
+/**
+ * The tiers a fresh install starts with.
+ *
+ * The live list is stored in `CapacityTier` and managed by the admin; this
+ * constant is what the migration seeds, what the seed script falls back to, and
+ * what client code uses before its tier request resolves.
+ */
+export const DEFAULT_PLAN_TIERS: readonly PlanTier[] = [
   {
     key: "starter",
     label: "Starter",
     limits: { sites: 3, devices: 6, wifi_packages_per_site: 5 },
+    sortOrder: 0,
+    active: true,
   },
   {
     key: "growth",
     label: "Growth",
     limits: { sites: 5, devices: 12, wifi_packages_per_site: 8 },
+    sortOrder: 1,
+    active: true,
   },
   {
     key: "business-pro",
     label: "Business Pro",
     limits: { sites: 10, devices: 30, wifi_packages_per_site: 15 },
+    sortOrder: 2,
+    active: true,
   },
   {
     key: "enterprise",
     label: "Enterprise",
     limits: { sites: null, devices: null, wifi_packages_per_site: null },
+    sortOrder: 3,
+    active: true,
   },
-] as const;
+];
 
 export const tierKeySchema = z
   .string()
@@ -266,20 +285,26 @@ export const tierKeySchema = z
   .max(32)
   .regex(/^[a-z0-9-]+$/, "Use lowercase letters, digits and dashes");
 
-export function planTier(key: string | null | undefined): PlanTier | undefined {
+export function planTier(
+  key: string | null | undefined,
+  tiers: readonly PlanTier[] = DEFAULT_PLAN_TIERS,
+): PlanTier | undefined {
   if (!key) return undefined;
-  return PLAN_TIERS.find((tier) => tier.key === key);
+  return tiers.find((tier) => tier.key === key);
 }
 
 /**
  * Sort weight for a tier key.
  *
- * Known tiers keep the order the catalog is sold in; anything an admin invents
- * comes after them instead of jumping to the top.
+ * Tiers keep the order the admin put them in; anything else sorts after them
+ * instead of jumping to the top.
  */
-export function tierRank(key: string | null | undefined): number {
-  const index = PLAN_TIERS.findIndex((tier) => tier.key === key);
-  return index === -1 ? PLAN_TIERS.length : index;
+export function tierRank(
+  key: string | null | undefined,
+  tiers: readonly PlanTier[] = DEFAULT_PLAN_TIERS,
+): number {
+  const tier = planTier(key, tiers);
+  return tier ? tier.sortOrder : Number.MAX_SAFE_INTEGER;
 }
 
 /** Draft plans never affect live subscribers; only a published version is served. */
@@ -404,6 +429,38 @@ export const DEFAULT_PLAN_LIMITS: PlanLimits = {
 
 /** Convenience alias: "unlimited" reads better than `null` at every call site. */
 export const UNLIMITED = null;
+
+/** What the admin screen sends when creating a capacity tier. */
+export const capacityTierInputSchema = z
+  .object({
+    key: tierKeySchema,
+    label: z.string().trim().min(1).max(40),
+    limits: planLimitsSchema,
+    sortOrder: z.coerce.number().int().min(0).max(9_999).default(0),
+    active: z.boolean().default(true),
+  })
+  .strict();
+
+export type CapacityTierInput = z.infer<typeof capacityTierInputSchema>;
+
+/**
+ * Editing never moves a tier's key: plans store it as a plain string, so a
+ * rename would silently re-tag every published plan instead of migrating it.
+ */
+export const capacityTierUpdateSchema = z
+  .object({
+    label: z.string().trim().min(1).max(40),
+    limits: planLimitsSchema,
+    sortOrder: z.coerce.number().int().min(0).max(9_999),
+    active: z.boolean(),
+  })
+  .strict();
+
+export type CapacityTierUpdateInput = z.infer<typeof capacityTierUpdateSchema>;
+
+export const capacityTierDeleteSchema = z.object({
+  reason: z.string().trim().min(3).max(300),
+});
 
 /**
  * The complete feature configuration of one plan version.
@@ -840,6 +897,8 @@ export function validatePlanFeatures(
     commercialPromise?: CommercialPromise;
     planType?: PlanType | null;
     tierKey?: string | null;
+    /** The admin-managed tier list; defaults to the seeded four. */
+    tiers?: readonly PlanTier[];
   } = {},
 ): PlanFeatureIssue[] {
   const issues: PlanFeatureIssue[] = [];
@@ -929,9 +988,10 @@ export function validatePlanFeatures(
   }
 
   // "Same package, same capacity": a tagged tier owns its numbers, so both of its
-  // options cannot drift apart and Starter cannot be published with Growth's caps.
+  // options cannot drift apart. The numbers come from the tier the admin manages,
+  // which is why this check takes the live list rather than a constant.
   if (options.tierKey) {
-    const tier = planTier(options.tierKey);
+    const tier = planTier(options.tierKey, options.tiers);
     if (!tier) {
       issues.push({
         key: "tierKey",
@@ -947,7 +1007,7 @@ export function validatePlanFeatures(
       ) {
         issues.push({
           key: "limits",
-          message: `${tier.label} capacity is fixed: ${expected.sites ?? "unlimited"} sites, ${expected.devices ?? "unlimited"} access points, ${expected.wifi_packages_per_site ?? "unlimited"} packages per site`,
+          message: `${tier.label} capacity must match its tier: ${expected.sites ?? "unlimited"} sites, ${expected.devices ?? "unlimited"} access points, ${expected.wifi_packages_per_site ?? "unlimited"} packages per site — change the tier's capacity to adjust it`,
         });
       }
     }

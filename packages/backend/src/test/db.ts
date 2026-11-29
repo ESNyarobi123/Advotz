@@ -1,3 +1,4 @@
+import { DEFAULT_PLAN_TIERS } from "@advo/contracts";
 import { prisma } from "@advo/db";
 
 /**
@@ -15,4 +16,18 @@ export async function resetTestDatabase() {
   if (tables.length === 0) return;
   // TRUNCATE does not fire the append-only row triggers on Journal/JournalLine.
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
+  // The capacity tiers are seeded by a migration, which does not re-run per test
+  // suite; restore the defaults so plan publishing keeps validating as on a fresh install.
+  await prisma.capacityTier.createMany({
+    data: DEFAULT_PLAN_TIERS.map((tier) => ({
+      key: tier.key,
+      label: tier.label,
+      sites: tier.limits.sites,
+      devices: tier.limits.devices,
+      packagesPerSite: tier.limits.wifi_packages_per_site,
+      sortOrder: tier.sortOrder,
+      active: tier.active,
+    })),
+    skipDuplicates: true,
+  });
 }

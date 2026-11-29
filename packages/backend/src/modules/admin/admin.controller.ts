@@ -4,6 +4,9 @@ import {
   adminSiteCreateSchema,
   adminSubscriptionUpdateSchema,
   capabilityEvidenceSchema,
+  capacityTierDeleteSchema,
+  capacityTierInputSchema,
+  capacityTierUpdateSchema,
   commissionPolicyDeleteSchema,
   commissionPolicyEndSchema,
   commissionPolicyInputSchema,
@@ -100,6 +103,7 @@ import {
 import { adminAgents, adminAgentDetail, adminOverview, adminResellerDetail, adminResellers, auditLog } from "../reports/reports.service.js";
 import { getSetting, setSetting, settingsOverview, SettingKey } from "../settings/settings.service.js";
 import { archivePlan, deletePlan, listPlans, previewPlan, publishPlan, setPlanActive, updatePlan, upsertPlan } from "../subscriptions/subscriptions.service.js";
+import { createCapacityTier, deleteCapacityTier, listCapacityTiers, updateCapacityTier } from "../subscriptions/capacity-tiers.service.js";
 import {
   applyPlanMigration as applyPlanMigrationNow,
   cancelPlanMigration as cancelPlanMigrationRow,
@@ -346,6 +350,28 @@ export class AdminController {
     const plan = await archivePlan(a.id, id(planId));
     void revalidatePublicPlans(`plan archived: ${plan.code}`);
     return plan;
+  }
+
+  // ── Capacity tiers ──
+  @Get("plan-tiers")
+  planTiers() {
+    return listCapacityTiers();
+  }
+
+  @Post("plan-tiers")
+  async createTier(@CurrentUser() a: RequestActor, @Body() body: unknown) {
+    return createCapacityTier(a.id, parse(capacityTierInputSchema, body));
+  }
+
+  /** The key never changes: plans store it, so a rename would re-tag them all. */
+  @Put("plan-tiers/:key")
+  async updateTier(@CurrentUser() a: RequestActor, @Param("key") key: string, @Body() body: unknown) {
+    return updateCapacityTier(a.id, key, parse(capacityTierUpdateSchema, body));
+  }
+
+  @Delete("plan-tiers/:key")
+  async deleteTier(@CurrentUser() a: RequestActor, @Param("key") key: string, @Body() body: unknown) {
+    return deleteCapacityTier(a.id, key, parse(capacityTierDeleteSchema, body).reason);
   }
 
   // ── Plan version migrations (publish never moves a live subscriber on its own) ──

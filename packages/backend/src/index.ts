@@ -57,7 +57,7 @@ export { isProduction } from "./common/providers.js";
 export { seedDemo } from "./demo/seed-demo.js";
 export {
   archiveLegacyCatalogPlans,
-  CATALOG_PLANS,
+  catalogPlans,
   refreshStarterPlans,
   seedPlanCatalog,
   seedPlans,

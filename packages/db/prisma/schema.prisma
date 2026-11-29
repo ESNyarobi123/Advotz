@@ -349,6 +349,32 @@ enum PlanType {
   INDEPENDENT
 }
 
+/**
+ * A capacity tier: the first axis of the catalog, owned by the admin.
+ *
+ * `key` is the string stored on `PlatformPlan.tierKey`. It is the primary key
+ * rather than a uuid because plans already reference it by that string, and a
+ * rename would silently re-tag every published plan.
+ *
+ * `null` limits mean unlimited, matching `PlanLimits` in `@advo/contracts`.
+ * Deactivating a tier keeps it valid for plans already tagged with it while
+ * removing it from the editor's picker; deleting is refused while plans use it.
+ */
+model CapacityTier {
+  key               String   @id
+  label             String
+  sites             Int?
+  devices           Int?
+  packagesPerSite   Int?
+  /// Ascending catalog order; the admin screen can move a tier up or down.
+  sortOrder         Int      @default(0)
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([active, sortOrder])
+}
+
 model PlatformPlan {
   id                String         @id @default(uuid()) @db.Uuid
   code              String

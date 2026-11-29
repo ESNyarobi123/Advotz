@@ -9,7 +9,7 @@ Two Next.js 15 App Router apps (React 19, Tailwind CSS 4) share `@advo/ui` (bran
 | Marketing | `/`, `/features`, `/pricing`, `/contact` |
 | Auth | `/login` (with the TOTP step for Admins), `/register`, `/verify`, `/forgot-password`, `/invite/[token]` |
 | Onboarding | `/onboarding` |
-| Admin (16 pages) | Overview, Resellers, Agents, Plans, Commissions, Controllers, Sites & devices, Payments, Withdrawals, Ledger, Listings, Campaigns, Settings, Operations, Support, Audit log |
+| Admin (17 pages) | Overview, Resellers, Agents, Plans, Capacity tiers, Commissions, Controllers, Sites & devices, Payments, Withdrawals, Ledger, Listings, Campaigns, Settings, Operations, Support, Audit log |
 | Reseller (11 pages) | Overview, Subscription, Sites & devices, Packages, Vouchers, Captive Portal, Customers & access, Payments, Wallet, Support |
 | Agent (5 pages) | Overview, Leads & invitations, Commissions, Wallet, Support |
 

@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { formatTzs } from "@advo/api-client";
 import {
-  PLAN_TIERS,
+  DEFAULT_PLAN_TIERS,
   placementOf,
   planFeaturesWithDefaults,
   planTypeOf,
+  planTier,
   tierRank,
+  type PlanTier,
 } from "@advo/contracts";
 import { Card } from "@heroui/react";
 import {
@@ -46,20 +48,32 @@ export type CatalogTier = {
 };
 
 /** Known tiers keep the order they are sold in; unknown keys come after them. */
-export type Catalog = { tiers: CatalogTier[]; other: Plan[] };
+export type Catalog = {
+  tiers: CatalogTier[];
+  other: Plan[];
+  /** The admin-managed tier list the labels and order come from. */
+  tierList: readonly PlanTier[];
+};
 
-function tierLabel(t: I18n["t"], key: string): string {
+function tierLabel(
+  t: I18n["t"],
+  key: string,
+  tiers: readonly PlanTier[],
+): string {
   const known = `reseller.subscription.catalog.tier.${key}` as MessageKey;
   const translated = t(known);
   if (translated !== known) return translated;
-  return PLAN_TIERS.find((tier) => tier.key === key)?.label ?? key;
+  return planTier(key, tiers)?.label ?? key;
 }
 
 function isOptionType(value: string | null): value is CatalogOptionType {
   return value === "PARTNER" || value === "INDEPENDENT";
 }
 
-export function buildCatalog(plans: Plan[]): Catalog {
+export function buildCatalog(
+  plans: Plan[],
+  tiers: readonly PlanTier[] = DEFAULT_PLAN_TIERS,
+): Catalog {
   const byTier = new Map<string, CatalogTier>();
   const other: Plan[] = [];
 
@@ -83,9 +97,9 @@ export function buildCatalog(plans: Plan[]): Catalog {
     byTier.set(plan.tierKey, tier);
   }
 
-  const tiers = [...byTier.values()]
+  const grouped = [...byTier.values()]
     .sort((a, b) => {
-      const rank = tierRank(a.key) - tierRank(b.key);
+      const rank = tierRank(a.key, tiers) - tierRank(b.key, tiers);
       return rank !== 0 ? rank : a.key.localeCompare(b.key);
     })
     .map((tier) => {
@@ -95,7 +109,7 @@ export function buildCatalog(plans: Plan[]): Catalog {
       return { ...tier, capacity: option ? capacityOf(option) : tier.capacity };
     });
 
-  return { tiers, other };
+  return { tiers: grouped, other, tierList: tiers };
 }
 
 function capacityLine(t: I18n["t"], capacity: PlanCapacity): string {
@@ -178,7 +192,7 @@ export function PlanCatalog({
                   className="flex min-w-0 flex-col rounded-xl border border-advo-border bg-advo-page p-3 text-left transition hover:border-[#f8ba56]/50 focus-visible:outline-2 focus-visible:outline-[#f8ba56] aria-pressed:border-[#f8ba56]/70 aria-pressed:bg-[#f8ba56]/10 sm:p-3.5"
                 >
                   <span className="flex w-full items-start justify-between gap-2 text-sm font-bold text-advo-text">
-                    {tierLabel(t, tier.key)}
+                    {tierLabel(t, tier.key, catalog.tierList)}
                     {active ? (
                       <Check className="size-4 shrink-0 text-[#f8ba56]" />
                     ) : null}
@@ -204,7 +218,7 @@ export function PlanCatalog({
           <div id="subscription-plan-options" className="p-3.5 sm:p-5">
             <h3 className="mb-3 text-sm font-semibold text-advo-text">
               {t("reseller.subscription.catalog.optionsFor", {
-                tier: tierLabel(t, activeTier.key),
+                tier: tierLabel(t, activeTier.key, catalog.tierList),
               })}
             </h3>
             <div

@@ -5,11 +5,11 @@ import { formatDateTime, formatTzs } from "@advo/api-client";
 import type {
   PlanFeatures,
   PlanLifecycle,
+  PlanTier,
   CommercialPromise,
   PlanType,
 } from "@advo/contracts";
 import {
-  PLAN_TIERS,
   applyPlanType,
   commercialPromiseForPlanType,
   planTier,
@@ -144,6 +144,10 @@ function references(plan: PlanRow): number {
 export function AdminPlansScreen() {
   const { t } = useI18n();
   const plans = useResource<PlanRow[]>("/admin/plans");
+  // Capacity is owned by the tier the admin manages, so the editor reads the
+  // live list instead of a constant that would drift from the database.
+  const tiers = useResource<PlanTier[]>("/admin/plan-tiers");
+  const tierList = tiers.data ?? [];
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
   /** `undefined` = closed, `null` = creating, a row = editing that row. */
@@ -412,6 +416,7 @@ export function AdminPlansScreen() {
                   onEdit={setFormTarget}
                   onMigrate={setMigrationTarget}
                   onReason={(kind, plan) => setReasonTarget({ kind, plan })}
+                  tiers={tierList}
                 />
               ))}
             </div>
@@ -424,6 +429,7 @@ export function AdminPlansScreen() {
         onSaved={afterChange}
         plan={formTarget ?? null}
         open={formTarget !== undefined}
+        tiers={tierList}
       />
 
       <PlanReasonDialog
@@ -455,6 +461,7 @@ function PlanFamilyCard({
   onEdit,
   onMigrate,
   onReason,
+  tiers,
 }: {
   family: PlanFamily;
   onEdit: (plan: PlanRow) => void;
@@ -463,6 +470,7 @@ function PlanFamilyCard({
     kind: "archive" | "reactivate" | "delete" | "publish",
     plan: PlanRow,
   ) => void;
+  tiers: readonly PlanTier[];
 }) {
   const { t } = useI18n();
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -475,6 +483,7 @@ function PlanFamilyCard({
   const issues = planIssues(plan.features, plan.commercialPromise, {
     planType: plan.planType,
     tierKey: plan.tierKey,
+    tiers,
   });
   // A tag is a promise to the reseller; say so when the placements disagree with it.
   const taggedType =
@@ -508,7 +517,7 @@ function PlanFamilyCard({
               ) : null}
               {plan.tierKey ? (
                 <StatusChip tone="default">
-                  {planTier(plan.tierKey)?.label ?? plan.tierKey}
+                  {planTier(plan.tierKey, tiers)?.label ?? plan.tierKey}
                 </StatusChip>
               ) : null}
               {plan.planType ? (
@@ -965,11 +974,13 @@ function planFormValuesFrom(plan: PlanRow | null): PlanFormValues {
 function PlanFormModal({
   open,
   plan,
+  tiers,
   onClose,
   onSaved,
 }: {
   open: boolean;
   plan: PlanRow | null;
+  tiers: readonly PlanTier[];
   onClose: () => void;
   onSaved: (message: string) => Promise<void> | void;
 }) {
@@ -1062,7 +1073,7 @@ function PlanFormModal({
    */
   function patchTier(tierKey: string) {
     patch("tierKey", tierKey);
-    const tier = planTier(tierKey);
+    const tier = planTier(tierKey, tiers);
     if (tier) {
       setDraft((prev) => ({
         ...prev,
@@ -1110,6 +1121,7 @@ function PlanFormModal({
       const issues = planIssues(draft.features, draft.commercialPromise, {
         planType: values.planType || null,
         tierKey: values.tierKey || null,
+        tiers,
       });
       return issues[0]?.message ?? null;
     }
@@ -1316,10 +1328,17 @@ function PlanFormModal({
                               value: "",
                               label: t("admin.plans.form.tierNone"),
                             },
-                            ...PLAN_TIERS.map((tier) => ({
-                              value: tier.key,
-                              label: tier.label,
-                            })),
+                            // New plans may only pick an active tier; an existing
+                            // plan keeps its own tier visible after deactivation.
+                            ...tiers
+                              .filter(
+                                (tier) =>
+                                  tier.active || tier.key === values.tierKey,
+                              )
+                              .map((tier) => ({
+                                value: tier.key,
+                                label: tier.label,
+                              })),
                           ]}
                           value={values.tierKey}
                         />

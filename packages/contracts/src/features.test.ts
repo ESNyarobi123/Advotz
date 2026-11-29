@@ -4,7 +4,7 @@ import {
   PACKAGE_CARD_STYLES,
   PACKAGE_LAYOUTS,
   PLAN_PRESETS,
-  PLAN_TIERS,
+  DEFAULT_PLAN_TIERS,
   applyPlanType,
   canHideAllSponsored,
   normalizePlacement,
@@ -368,8 +368,8 @@ describe("plan catalog axes", () => {
     expect(issues.map((issue) => issue.key)).toContain("ads.banner");
   });
 
-  it("holds a tagged tier to its fixed capacity", () => {
-    const starter = PLAN_TIERS.find((tier) => tier.key === "starter")!;
+  it("holds a tagged tier to the capacity its admin gives it", () => {
+    const starter = DEFAULT_PLAN_TIERS.find((tier) => tier.key === "starter")!;
     const exact = planFeaturesWithDefaults({
       ...brandControl,
       limits: starter.limits,
@@ -383,6 +383,32 @@ describe("plan catalog axes", () => {
     expect(
       validatePlanFeatures(wrong, { tierKey: "starter" }).some(
         (issue) => issue.key === "limits",
+      ),
+    ).toBe(true);
+  });
+
+  it("follows the admin's live tier list, not the seeded one", () => {
+    const growth = {
+      ...DEFAULT_PLAN_TIERS.find((tier) => tier.key === "growth")!,
+      limits: { sites: 25, devices: 60, wifi_packages_per_site: 20 },
+    };
+    const tiers = [growth];
+    const raised = planFeaturesWithDefaults({
+      ...brandControl,
+      limits: growth.limits,
+    });
+
+    expect(validatePlanFeatures(raised, { tierKey: "growth", tiers })).toEqual(
+      [],
+    );
+    expect(
+      validatePlanFeatures(raised, { tierKey: "growth" }).some(
+        (issue) => issue.key === "limits",
+      ),
+    ).toBe(true);
+    expect(
+      validatePlanFeatures(raised, { tierKey: "starter", tiers }).some(
+        (issue) => issue.key === "tierKey",
       ),
     ).toBe(true);
   });

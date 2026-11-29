@@ -10,9 +10,11 @@ import {
   validatePlanFeatures,
   type CommercialPromise,
   type PlanFeatures,
+  type PlanTier,
   type PlanType,
   type PlatformPlanInput,
 } from "@advo/contracts";
+import { loadCapacityTiers } from "./capacity-tiers.service.js";
 import {
   badRequest,
   conflict,
@@ -126,12 +128,17 @@ export function resolvePlanFeatures(input: PlatformPlanInput): PlanFeatures {
 function assertPublishable(
   features: unknown,
   commercialPromise: CommercialPromise,
-  catalog: { planType?: string | null; tierKey?: string | null } = {},
+  catalog: {
+    planType?: string | null;
+    tierKey?: string | null;
+    tiers?: readonly PlanTier[];
+  } = {},
 ) {
   const issues = validatePlanFeatures(features, {
     commercialPromise,
     planType: (catalog.planType as PlanType | null | undefined) ?? null,
     tierKey: catalog.tierKey ?? null,
+    tiers: catalog.tiers,
   });
   if (issues.length > 0) {
     badRequest(
@@ -230,13 +237,18 @@ export async function upsertPlan(
   adminUserId: string,
   input: PlatformPlanInput,
 ) {
+  const tiers = await loadCapacityTiers();
   return prisma.$transaction(async (tx) => {
     const latest = await tx.platformPlan.findFirst({
       where: { code: input.code },
       orderBy: { version: "desc" },
     });
     if (input.lifecycle === "PUBLISHED") {
-      assertPublishable(input.features, input.commercialPromise, input);
+      assertPublishable(input.features, input.commercialPromise, {
+        planType: input.planType,
+        tierKey: input.tierKey,
+        tiers,
+      });
     }
     await assertCatalogSlotFree(tx, input, latest?.id);
     if (latest)
@@ -287,8 +299,13 @@ export async function updatePlan(
 
   const referenced =
     existing._count.subscriptions > 0 || existing._count.invoices > 0;
-  if (input.lifecycle === "PUBLISHED")
-    assertPublishable(input.features, input.commercialPromise, input);
+  if (input.lifecycle === "PUBLISHED") {
+    assertPublishable(input.features, input.commercialPromise, {
+      planType: input.planType,
+      tierKey: input.tierKey,
+      tiers: await loadCapacityTiers(),
+    });
+  }
 
   if (!referenced) {
     if (input.code !== existing.code) {
@@ -458,6 +475,11 @@ export async function setPlanActive(
     assertPublishable(
       plan.features,
       plan.commercialPromise as CommercialPromise,
+      {
+        planType: plan.planType,
+        tierKey: plan.tierKey,
+        tiers: await loadCapacityTiers(),
+      },
     );
 
   return prisma.$transaction(async (tx) => {
@@ -505,7 +527,15 @@ export async function publishPlan(adminUserId: string, planId: string) {
     conflict(
       "An archived version cannot be published; create a new version instead",
     );
-  assertPublishable(plan.features, plan.commercialPromise as CommercialPromise);
+  assertPublishable(
+    plan.features,
+    plan.commercialPromise as CommercialPromise,
+    {
+      planType: plan.planType,
+      tierKey: plan.tierKey,
+      tiers: await loadCapacityTiers(),
+    },
+  );
 
   return prisma.$transaction(async (tx) => {
     await tx.platformPlan.updateMany({
@@ -555,6 +585,7 @@ export async function previewPlan(planId: string) {
       commercialPromise: promise,
       planType: (plan.planType as PlanType | null) ?? null,
       tierKey: plan.tierKey,
+      tiers: await loadCapacityTiers(),
     }),
   };
 }
@@ -594,14 +625,15 @@ export async function listPlans() {
 
 /** Only published, sellable versions reach the reseller catalog. */
 export async function listActivePlans() {
-  const plans = await prisma.platformPlan.findMany({
-    where: sellablePlan,
-  });
+  const [plans, tiers] = await Promise.all([
+    prisma.platformPlan.findMany({ where: sellablePlan }),
+    loadCapacityTiers(),
+  ]);
   // A catalog is a matrix, not a price list: tiers in the order they are sold,
   // and inside a tier the cheaper Partner option before Independent. Untagged
   // plans (created before the two axes existed) sort after the matrix.
   return plans.sort((a, b) => {
-    const byRank = tierRank(a.tierKey) - tierRank(b.tierKey);
+    const byRank = tierRank(a.tierKey, tiers) - tierRank(b.tierKey, tiers);
     if (byRank !== 0) return byRank;
     if (a.priceTzs === b.priceTzs) return a.name.localeCompare(b.name);
     return a.priceTzs < b.priceTzs ? -1 : 1;

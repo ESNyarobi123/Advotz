@@ -1,11 +1,12 @@
 import {
   applyPlanType,
   commercialPromiseForPlanType,
-  PLAN_TIERS,
+  DEFAULT_PLAN_TIERS,
   planFeaturesWithDefaults,
   planPreset,
   type CommercialPromise,
   type PlanFeatures,
+  type PlanTier,
 } from "@advo/contracts";
 import { prisma } from "@advo/db";
 import {
@@ -17,6 +18,7 @@ import {
   updatePlan,
   upsertPlan,
 } from "../modules/subscriptions/subscriptions.service.js";
+import { loadCapacityTiers } from "../modules/subscriptions/capacity-tiers.service.js";
 
 /**
  * The five starter plans the platform is sold on.
@@ -168,7 +170,8 @@ export type PlansSeedResult = { created: string[]; skipped: string[] };
  * The two-axis catalog: four capacity tiers, each sold as Advo Partner or Independent.
  *
  * This is the shape the price sheet sells, and it is deliberately built from
- * `PLAN_TIERS` + `applyPlanType` rather than from hand-written JSON:
+ * the admin-managed capacity tiers + `applyPlanType` rather than from
+ * hand-written JSON:
  *
  * - The capacity numbers come from the tier, so both options of a tier are
  *   guaranteed identical — `validatePlanFeatures` refuses anything else.
@@ -200,7 +203,7 @@ function catalogBase(badgeRemovable: boolean): PlanFeatures {
 }
 
 function catalogPlan(input: {
-  tier: (typeof PLAN_TIERS)[number];
+  tier: PlanTier;
   planType: "PARTNER" | "INDEPENDENT";
   priceTzs: bigint;
   priceFrom?: boolean;
@@ -235,48 +238,66 @@ function catalogPlan(input: {
   };
 }
 
-const TIER = (key: string) => PLAN_TIERS.find((tier) => tier.key === key)!;
+/**
+ * The catalog for the tiers that currently exist.
+ *
+ * Tiers are admin-managed, so this is a function rather than a module constant:
+ * the seed reads the live rows and skips a tier the admin has deleted. The
+ * defaults only stand in for an empty table, which cannot happen on an
+ * environment that has run its migrations.
+ */
+export function catalogPlans(
+  tiers: readonly PlanTier[] = DEFAULT_PLAN_TIERS,
+): CatalogPlanSeed[] {
+  const TIER = (key: string): PlanTier =>
+    tiers.find((tier) => tier.key === key) ??
+    DEFAULT_PLAN_TIERS.find((tier) => tier.key === key)!;
 
-export const CATALOG_PLANS: readonly CatalogPlanSeed[] = [
-  catalogPlan({
-    tier: TIER("starter"),
-    planType: "PARTNER",
-    priceTzs: 20_000n,
-  }),
-  catalogPlan({
-    tier: TIER("starter"),
-    planType: "INDEPENDENT",
-    priceTzs: 30_000n,
-  }),
-  catalogPlan({ tier: TIER("growth"), planType: "PARTNER", priceTzs: 40_000n }),
-  catalogPlan({
-    tier: TIER("growth"),
-    planType: "INDEPENDENT",
-    priceTzs: 55_000n,
-  }),
-  catalogPlan({
-    tier: TIER("business-pro"),
-    planType: "PARTNER",
-    priceTzs: 75_000n,
-  }),
-  catalogPlan({
-    tier: TIER("business-pro"),
-    planType: "INDEPENDENT",
-    priceTzs: 100_000n,
-  }),
-  catalogPlan({
-    tier: TIER("enterprise"),
-    planType: "PARTNER",
-    priceTzs: 150_000n,
-    priceFrom: true,
-  }),
-  catalogPlan({
-    tier: TIER("enterprise"),
-    planType: "INDEPENDENT",
-    priceTzs: 200_000n,
-    priceFrom: true,
-  }),
-];
+  return [
+    catalogPlan({
+      tier: TIER("starter"),
+      planType: "PARTNER",
+      priceTzs: 20_000n,
+    }),
+    catalogPlan({
+      tier: TIER("starter"),
+      planType: "INDEPENDENT",
+      priceTzs: 30_000n,
+    }),
+    catalogPlan({
+      tier: TIER("growth"),
+      planType: "PARTNER",
+      priceTzs: 40_000n,
+    }),
+    catalogPlan({
+      tier: TIER("growth"),
+      planType: "INDEPENDENT",
+      priceTzs: 55_000n,
+    }),
+    catalogPlan({
+      tier: TIER("business-pro"),
+      planType: "PARTNER",
+      priceTzs: 75_000n,
+    }),
+    catalogPlan({
+      tier: TIER("business-pro"),
+      planType: "INDEPENDENT",
+      priceTzs: 100_000n,
+    }),
+    catalogPlan({
+      tier: TIER("enterprise"),
+      planType: "PARTNER",
+      priceTzs: 150_000n,
+      priceFrom: true,
+    }),
+    catalogPlan({
+      tier: TIER("enterprise"),
+      planType: "INDEPENDENT",
+      priceTzs: 200_000n,
+      priceFrom: true,
+    }),
+  ];
+}
 
 export type PlansCatalogResult = {
   created: string[];
@@ -336,8 +357,11 @@ export async function seedPlanCatalog(
       "Run `pnpm admin:bootstrap` first — the plans seed never creates an Admin password.",
     );
 
+  // Read the admin-managed tiers so the capacity on each plan is the tier's,
+  // not a copy of the defaults that could drift after an admin edits them.
+  const seeds = catalogPlans(await loadCapacityTiers());
   const result: PlansCatalogResult = { created: [], updated: [], skipped: [] };
-  for (const seed of CATALOG_PLANS) {
+  for (const seed of seeds) {
     const existing = await prisma.platformPlan.findFirst({
       where: { code: seed.code, active: true },
       orderBy: { version: "desc" },

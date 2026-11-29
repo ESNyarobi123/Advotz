@@ -12,6 +12,7 @@ PostgreSQL 16 with Prisma 6.19. The schema is `packages/db/prisma/schema.prisma`
 | `20261005082648_plan_feature_control` | `PlatformPlan.features`, draft and publish columns, `SitePortalPreference` |
 | `20261005090128_plan_version_migrations` | Plan version migrations for subscriptions already running |
 | `20261005212225_add_media_asset` | `MediaAsset`: uploaded portal images held as `bytea`, with checksum, dimensions and byte counts |
+| `20261129120000_capacity_tiers` | `CapacityTier`: the admin-managed capacity tiers (key, label, site/device/package caps, order, active), seeded with Starter, Growth, Business Pro and Enterprise |
 
 Apply them with `pnpm db:migrate:deploy`. In Docker, the one-shot `migrate` service runs this before the API starts. `GET /health/ready` reports `database: "unmigrated"` (HTTP 503) when no finished migration is recorded.
 
@@ -25,7 +26,7 @@ Apply them with `pnpm db:migrate:deploy`. In Docker, the one-shot `migrate` serv
 ## Models
 
 Identity: `User`, `AuthSession`, `VerificationToken`, `Reseller`, `Agent`, `Lead`, `ResellerInvitation`, `ReferralAttribution`, `AuditEvent`.
-Platform: `PlatformPlan`, `Subscription`, `SubscriptionInvoice`, `SystemSetting`.
+Platform: `CapacityTier` (admin-managed capacity per plan tier; plans store its `key`), `PlatformPlan`, `Subscription`, `SubscriptionInvoice`, `SystemSetting`.
 Network: `Controller`, `ControllerCapability`, `Site`, `ControllerSiteMapping`, `DeviceClaim`, `Device`, `NetworkOperation`, `NetworkSession`.
 Catalog and sales: `WifiPackage`, `PackageRevision` (immutable price and limit snapshot), `PackageSiteAssignment`, `Customer`, `PortalContext`, `Order`, `PaymentAttempt`, `WebhookInboxEvent`, `VoucherGroup`, `Voucher`.
 Access: `AccessGrant` (the entitlement), `AccessGrantDevice` (the authorization of one MAC under it).

@@ -108,6 +108,7 @@ import {
   listSubscriptionInvoices,
   startTrial,
 } from "../subscriptions/subscriptions.service.js";
+import { listActiveCapacityTiers } from "../subscriptions/capacity-tiers.service.js";
 import {
   PreferenceRejected,
   resolveResellerEntitlements,
@@ -185,6 +186,12 @@ export class ResellerController {
   @Get("plans")
   plans() {
     return listActivePlans();
+  }
+
+  /** The admin-managed tier labels and order for the plan chooser. */
+  @Get("plan-tiers")
+  planTiers() {
+    return listActiveCapacityTiers();
   }
 
   @Get("subscription")

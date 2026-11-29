@@ -24,6 +24,7 @@ import {
   type PlanFeatures,
   type PlanLifecycle,
   type PlanPresetKey,
+  type PlanTier,
   type PlanType,
   type VisibilityKey,
 } from "@advo/contracts";
@@ -659,12 +660,17 @@ export function PlanFeaturePreview({ features }: { features: PlanFeatures }) {
 export function planIssues(
   features: PlanFeatures,
   commercialPromise: CommercialPromise,
-  catalog: { planType?: string | null; tierKey?: string | null } = {},
+  catalog: {
+    planType?: string | null;
+    tierKey?: string | null;
+    tiers?: readonly PlanTier[];
+  } = {},
 ) {
   return validatePlanFeatures(features, {
     commercialPromise,
     planType: (catalog.planType as PlanType | null | undefined) ?? null,
     tierKey: catalog.tierKey ?? null,
+    tiers: catalog.tiers,
   });
 }
 
