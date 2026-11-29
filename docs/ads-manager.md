@@ -168,17 +168,32 @@ period is a later refinement.
   Admin → Ads manager → Explore placement. The guest Explore feed mixes paid and
   organic rows in one list and marks paid rows as Sponsored.
 
+## Implemented: online advertising payment (Phase One, slice 6)
+
+- `AdPaymentAttempt` carries one Snippe mobile-money request per campaign. Advo
+  staff enter the advertiser's phone and name; Snippe pushes the prompt to that
+  phone. A partial unique index allows only one request in flight per campaign,
+  so two admins clicking at once cannot send two prompts.
+- The verified Snippe webhook now resolves a reference to an advertising
+  attempt when no customer attempt owns it, and applies the same truth path as a
+  manual "check status" lookup. A confirmed payment creates the
+  `AdCampaignPayment`, posts the deferred-revenue journal and marks the attempt
+  completed; duplicate webhooks are ignored.
+- Amount or currency mismatches are parked as `NEEDS_REVIEW` instead of being
+  accepted.
+- The worker sweeper reconciles pending/unknown advertising requests by
+  provider lookup, so a lost webhook cannot leave a paid campaign unpaid.
+- Admin UI: the campaign payment dialog now sends a mobile-money request, shows
+  the latest attempt and its provider reference, and offers "Check status".
+  Recording an offline payment remains available below it.
+
 ## Next slices (in order)
 
-1. **Online payment link** — generate a Snippe payment link for a paid campaign,
-   confirm through the existing webhook inbox, and let the same
-   `AdCampaignPayment` row carry the provider reference. (Offline recording is
-   already in place.)
-2. **Promotion request → campaign conversion** — the existing lead form becomes
+1. **Promotion request → campaign conversion** — the existing lead form becomes
    the entry point to a paid, approved campaign without duplicating listings.
-3. **Advertiser accounts and self-service** — registration, ownership
+2. **Advertiser accounts and self-service** — registration, ownership
    verification, dashboard and renewals.
-4. **Partner referral commissions** — referral codes, commission policies per
+3. **Partner referral commissions** — referral codes, commission policies per
    partner package, free credits and reversals.
-5. **Analytics** — impression/click events (real visibility, not seven per page
+4. **Analytics** — impression/click events (real visibility, not seven per page
    view), campaign performance and the revenue dashboard.

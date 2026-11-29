@@ -166,6 +166,49 @@ export type AdCampaignPaymentInput = z.infer<
   typeof adCampaignPaymentInputSchema
 >;
 
+/** A mobile-money prompt Advo sends to the advertiser's phone. */
+export const adMobilePaymentInputSchema = z
+  .object({
+    phoneNumber: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9]{9,15}$/, "Use a phone number like +255712345678"),
+    firstName: z.string().trim().min(1).max(60),
+    lastName: z.string().trim().min(1).max(60),
+    email: z.string().trim().email().max(160),
+  })
+  .strict();
+
+export type AdMobilePaymentInput = z.infer<typeof adMobilePaymentInputSchema>;
+
+export const AD_PAYMENT_ATTEMPT_STATES = [
+  "CREATED",
+  "DISPATCHING",
+  "PENDING",
+  "UNKNOWN",
+  "COMPLETED",
+  "FAILED",
+  "EXPIRED",
+  "VOIDED",
+  "NEEDS_REVIEW",
+] as const;
+export type AdPaymentAttemptStatus =
+  (typeof AD_PAYMENT_ATTEMPT_STATES)[number];
+
+export type AdPaymentAttemptView = {
+  id: string;
+  campaignId: string;
+  state: AdPaymentAttemptStatus;
+  amountTzs: string;
+  phoneNumber: string;
+  providerReference: string | null;
+  expiresAt: string | null;
+  completedAt: string | null;
+  lastError: string | null;
+  paymentId: string | null;
+  createdAt: string;
+};
+
 export type AdCampaignPaymentView = {
   id: string;
   amountTzs: string;

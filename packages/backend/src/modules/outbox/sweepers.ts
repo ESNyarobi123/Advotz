@@ -9,6 +9,7 @@ import { reconcilePayoutAttempt } from "../withdrawals/payouts.service.js";
 import { retryBlockedProvisions } from "../network/sites.service.js";
 import { sampleActiveUsage } from "../usage/usage.service.js";
 import { sweepBannerSlots } from "../ads/banner-inventory.service.js";
+import { checkAdPaymentAttempt } from "../ads/campaign-payments.service.js";
 
 const STALE_MS = 2 * 60_000;
 
@@ -51,6 +52,22 @@ export async function runSweepers(now = new Date()) {
   });
   for (const p of payouts) await safe(() => reconcilePayoutAttempt(p.id));
   report.payoutsReconciled = payouts.length;
+
+  // An advertising prompt the advertiser approved is confirmed by lookup even
+  // if the webhook was lost.
+  const adPayments = await prisma.adPaymentAttempt.findMany({
+    where: {
+      state: { in: ["PENDING", "UNKNOWN"] },
+      updatedAt: { lt: staleBefore },
+      OR: [{ lastCheckedAt: null }, { lastCheckedAt: { lt: staleBefore } }],
+    },
+    select: { id: true },
+    take: 100,
+  });
+  for (const attempt of adPayments) {
+    await safe(() => checkAdPaymentAttempt(null, attempt.id));
+  }
+  report.adPaymentsReconciled = adPayments.length;
 
   report.commissionsReleased = await safe(() => releaseDueCommissions(now));
   report.subscriptionsExpired = await safe(() => expireSubscriptions(now));

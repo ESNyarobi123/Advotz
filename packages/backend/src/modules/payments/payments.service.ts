@@ -20,6 +20,7 @@ import {
   type PostingLine,
 } from "../ledger/ledger.service.js";
 import { saleFeeBasisPoints } from "../settings/settings.service.js";
+import { applyAdvertisingPaymentOutcome } from "../ads/campaign-payments.service.js";
 
 type Tx = Prisma.TransactionClient;
 
@@ -338,7 +339,33 @@ export async function applyPaymentOutcome(input: {
         },
       },
     });
-    if (!found) return { kind: "unmatched" } as const;
+    if (!found) {
+      // Advertising requests reuse the same provider and webhook, but they are
+      // not customer orders; the advertising branch owns that reference.
+      const advertising = await applyAdvertisingPaymentOutcome(tx, {
+        providerAccountId: input.providerAccountId,
+        reference: input.reference,
+        status: input.status,
+        amountTzs: input.amountTzs,
+        currency: input.currency,
+        feeTzs: input.feeTzs,
+        source: input.source,
+      });
+      switch (advertising.kind) {
+        case "applied":
+          return { kind: "applied", orderId: advertising.campaignId } as const;
+        case "duplicate":
+          return { kind: "duplicate", orderId: advertising.campaignId } as const;
+        case "pending":
+          return { kind: "pending" } as const;
+        case "ignored":
+          return { kind: "ignored", reason: advertising.reason } as const;
+        case "mismatch":
+          return { kind: "mismatch", reason: advertising.reason } as const;
+        case "unmatched":
+          return { kind: "unmatched" } as const;
+      }
+    }
     await tx.$queryRaw`SELECT id FROM "PaymentAttempt" WHERE id = ${found.id}::uuid FOR UPDATE`;
     const attempt = await tx.paymentAttempt.findUniqueOrThrow({
       where: { id: found.id },

@@ -1360,6 +1360,25 @@ export const adminScreensEn = {
   "admin.campaigns.payment.methodName.MOBILE_MONEY": "Mobile money",
   "admin.campaigns.payment.methodName.BANK_TRANSFER": "Bank transfer",
   "admin.campaigns.payment.methodName.OTHER": "Other",
+  "admin.campaigns.payment.offlineTitle": "Record a payment received",
+  "admin.campaigns.payment.mobile.title": "Send a mobile-money request",
+  "admin.campaigns.payment.mobile.description":
+    "Snippe sends the prompt to the advertiser's phone. The campaign remains unpaid until the payment is confirmed.",
+  "admin.campaigns.payment.mobile.phone": "Phone number",
+  "admin.campaigns.payment.mobile.email": "Email",
+  "admin.campaigns.payment.mobile.firstName": "First name",
+  "admin.campaigns.payment.mobile.lastName": "Last name",
+  "admin.campaigns.payment.mobile.send": "Send payment request",
+  "admin.campaigns.payment.mobile.sent":
+    "Request sent. Ask the advertiser to approve the prompt on their phone.",
+  "admin.campaigns.payment.mobile.attempt": "Latest request",
+  "admin.campaigns.payment.mobile.check": "Check status",
+  "admin.campaigns.payment.mobile.confirmed":
+    "Payment confirmed for “{name}”.",
+  "admin.campaigns.payment.mobile.errorPhone":
+    "Enter a phone number like +255712345678.",
+  "admin.campaigns.payment.mobile.errorName":
+    "Enter the advertiser's name and email.",
 
   // ── Ads manager · banner inventory ───────────────────────────────────────
   "admin.bannerInventory.eyebrow": "Advertising · Inventory",
@@ -4750,6 +4769,25 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.campaigns.payment.methodName.MOBILE_MONEY": "Pesa za simu",
   "admin.campaigns.payment.methodName.BANK_TRANSFER": "Benki",
   "admin.campaigns.payment.methodName.OTHER": "Nyingine",
+  "admin.campaigns.payment.offlineTitle": "Rekodi malipo yaliyopokelewa",
+  "admin.campaigns.payment.mobile.title": "Tuma ombi la pesa za simu",
+  "admin.campaigns.payment.mobile.description":
+    "Snippe hutuma ombi kwenye simu ya mtangazaji. Kampeni haijalipwa hadi malipo yathibitishwe.",
+  "admin.campaigns.payment.mobile.phone": "Namba ya simu",
+  "admin.campaigns.payment.mobile.email": "Barua pepe",
+  "admin.campaigns.payment.mobile.firstName": "Jina la kwanza",
+  "admin.campaigns.payment.mobile.lastName": "Jina la mwisho",
+  "admin.campaigns.payment.mobile.send": "Tuma ombi la malipo",
+  "admin.campaigns.payment.mobile.sent":
+    "Ombi limetumwa. Mwambie mtangazaji aidhinishe kwenye simu yake.",
+  "admin.campaigns.payment.mobile.attempt": "Ombi la mwisho",
+  "admin.campaigns.payment.mobile.check": "Angalia hali",
+  "admin.campaigns.payment.mobile.confirmed":
+    "Malipo yamethibitishwa kwa “{name}”.",
+  "admin.campaigns.payment.mobile.errorPhone":
+    "Weka namba ya simu kama +255712345678.",
+  "admin.campaigns.payment.mobile.errorName":
+    "Weka jina na barua pepe ya mtangazaji.",
 
   // ── Ads manager · banner inventory ───────────────────────────────────────
   "admin.bannerInventory.eyebrow": "Matangazo · Nafasi",

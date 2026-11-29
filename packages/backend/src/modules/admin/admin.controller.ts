@@ -3,6 +3,7 @@ import {
   adBannerSlotInputSchema,
   adCampaignPaymentInputSchema,
   adDiscountInputSchema,
+  adMobilePaymentInputSchema,
   explorePlacementSettingsSchema,
   adDiscountUpdateSchema,
   adProductInputSchema,
@@ -131,8 +132,11 @@ import {
   updateAdvertiser,
 } from "../ads/advertisers.service.js";
 import {
+  checkAdPaymentAttempt,
+  listCampaignPaymentAttempts,
   recordCampaignPayment,
   refundCampaignPayment,
+  startCampaignMobilePayment,
 } from "../ads/campaign-payments.service.js";
 import {
   createBannerSlot,
@@ -574,6 +578,22 @@ export class AdminController {
   @Post("campaigns/:id/refund")
   refundPayment(@CurrentUser() a: RequestActor, @Param("id") campaignId: string, @Body() body: unknown) {
     return refundCampaignPayment(a.id, id(campaignId), parse(reasonSchema, body).reason);
+  }
+
+  /** Sends a mobile-money prompt to the advertiser's phone; the webhook confirms it. */
+  @Post("campaigns/:id/payments/mobile")
+  startMobilePayment(@CurrentUser() a: RequestActor, @Param("id") campaignId: string, @Body() body: unknown) {
+    return startCampaignMobilePayment(a.id, id(campaignId), parse(adMobilePaymentInputSchema, body));
+  }
+
+  @Get("campaigns/:id/payment-attempts")
+  paymentAttempts(@Param("id") campaignId: string) {
+    return listCampaignPaymentAttempts(id(campaignId));
+  }
+
+  @Post("ad-payment-attempts/:id/check")
+  checkPaymentAttempt(@CurrentUser() a: RequestActor, @Param("id") attemptId: string) {
+    return checkAdPaymentAttempt(a.id, id(attemptId));
   }
 
   // ── Customer promotion requests (guest-portal leads, across all resellers) ──

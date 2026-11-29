@@ -22,6 +22,7 @@ import {
   AD_THEMES,
   type AdCampaignStatus,
   type AdCampaignView,
+  type AdPaymentAttemptView,
   type AdTheme,
 } from "@advo/contracts";
 import {
@@ -578,6 +579,181 @@ function CampaignCard({
   );
 }
 
+function MobilePaymentPanel({
+  campaign,
+  onPaid,
+}: {
+  campaign: AdCampaignView | null;
+  onPaid: (message: string) => Promise<void> | void;
+}) {
+  const { t } = useI18n();
+  const attempts = useResource<AdPaymentAttemptView[]>(
+    campaign ? `/admin/campaigns/${campaign.id}/payment-attempts` : null,
+  );
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const latest = attempts.data?.[0] ?? null;
+  const openState =
+    latest &&
+    ["CREATED", "DISPATCHING", "PENDING", "UNKNOWN"].includes(latest.state);
+
+  async function send(form: HTMLFormElement) {
+    if (!campaign) return;
+    if (!/^\+?[0-9]{9,15}$/.test(phoneNumber.trim())) {
+      setError(t("admin.campaigns.payment.mobile.errorPhone"));
+      return;
+    }
+    if (!firstName.trim() || !lastName.trim() || !email.trim()) {
+      setError(t("admin.campaigns.payment.mobile.errorName"));
+      return;
+    }
+    setPending(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await api.post(`/admin/campaigns/${campaign.id}/payments/mobile`, {
+        phoneNumber: phoneNumber.trim(),
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+      });
+      setNotice(t("admin.campaigns.payment.mobile.sent"));
+      form.reset();
+      setPhoneNumber("");
+      setFirstName("");
+      setLastName("");
+      setEmail("");
+      await attempts.reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function check() {
+    if (!latest || !campaign) return;
+    setPending(true);
+    setError(null);
+    try {
+      const updated = await api.post<AdPaymentAttemptView>(
+        `/admin/ad-payment-attempts/${latest.id}/check`,
+      );
+      await attempts.reload();
+      if (updated.state === "COMPLETED") {
+        await onPaid(
+          t("admin.campaigns.payment.mobile.confirmed", {
+            name: campaign.name,
+          }),
+        );
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-[var(--advo-border)] p-3.5">
+      <div>
+        <p className="text-sm font-black text-advo-text">
+          {t("admin.campaigns.payment.mobile.title")}
+        </p>
+        <p className="mt-1 text-[11px] text-advo-muted">
+          {t("admin.campaigns.payment.mobile.description")}
+        </p>
+      </div>
+
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send(e.currentTarget);
+        }}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field
+            label={t("admin.campaigns.payment.mobile.phone")}
+            name="mobilePhone"
+            onChange={(e) => setPhoneNumber(e.target.value)}
+            placeholder="+255 712 345 678"
+            value={phoneNumber}
+          />
+          <Field
+            label={t("admin.campaigns.payment.mobile.email")}
+            name="mobileEmail"
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="advertiser@example.com"
+            value={email}
+          />
+          <Field
+            label={t("admin.campaigns.payment.mobile.firstName")}
+            name="mobileFirstName"
+            onChange={(e) => setFirstName(e.target.value)}
+            value={firstName}
+          />
+          <Field
+            label={t("admin.campaigns.payment.mobile.lastName")}
+            name="mobileLastName"
+            onChange={(e) => setLastName(e.target.value)}
+            value={lastName}
+          />
+        </div>
+        <Button isDisabled={pending} type="submit" variant="primary">
+          {t("admin.campaigns.payment.mobile.send")}
+        </Button>
+      </form>
+
+      {notice ? <Notice tone="success">{notice}</Notice> : null}
+      {error ? <Notice tone="danger">{error}</Notice> : null}
+
+      {latest ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#F5F7FA] p-2.5 text-xs">
+          <span className="text-advo-muted">
+            {t("admin.campaigns.payment.mobile.attempt")}
+          </span>
+          <StatusChip
+            tone={
+              latest.state === "COMPLETED"
+                ? "success"
+                : latest.state === "FAILED" ||
+                    latest.state === "EXPIRED" ||
+                    latest.state === "VOIDED"
+                  ? "danger"
+                  : "warning"
+            }
+          >
+            {latest.state}
+          </StatusChip>
+          {latest.providerReference ? (
+            <span className="font-mono text-[10px] text-advo-muted">
+              {latest.providerReference}
+            </span>
+          ) : null}
+          {openState ? (
+            <Button
+              isDisabled={pending}
+              size="sm"
+              type="button"
+              variant="outline"
+              onPress={() => void check()}
+            >
+              {t("admin.campaigns.payment.mobile.check")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function PaymentModal({
   campaign,
   open,
@@ -637,8 +813,18 @@ function PaymentModal({
               </p>
             </Modal.Header>
             <Modal.Body>
+              <MobilePaymentPanel
+                campaign={campaign}
+                onPaid={async (message) => {
+                  await onSaved(message);
+                  onClose();
+                }}
+              />
+              <p className="mt-4 text-[10px] font-bold tracking-wider text-advo-muted uppercase">
+                {t("admin.campaigns.payment.offlineTitle")}
+              </p>
               <form
-                className="space-y-4"
+                className="mt-2 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
                   void submit(e.currentTarget);

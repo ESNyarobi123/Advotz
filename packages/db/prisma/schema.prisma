@@ -1809,6 +1809,7 @@ model AdCampaign {
   updatedAt       DateTime         @updatedAt
 
   payments AdCampaignPayment[]
+  adPaymentAttempts AdPaymentAttempt[]
   bannerSlots AdBannerSlot[]
 
   @@index([status, startsAt, endsAt])
@@ -1889,7 +1890,60 @@ model AdCampaignPayment {
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
+  attempt AdPaymentAttempt?
+
   @@index([campaignId, state])
+}
+
+enum AdPaymentAttemptState {
+  CREATED
+  DISPATCHING
+  PENDING
+  UNKNOWN
+  COMPLETED
+  FAILED
+  EXPIRED
+  VOIDED
+  NEEDS_REVIEW
+}
+
+/**
+ * One mobile-money request Advo sent to an advertiser's phone.
+ *
+ * Snippe pushes the prompt to the number; the verified webhook confirms it.
+ * Kept apart from the customer `PaymentAttempt` table because an advertiser is
+ * not a reseller or a portal customer, but it reuses the same provider adapter,
+ * idempotency key and webhook inbox.
+ */
+model AdPaymentAttempt {
+  id                String                @id @default(uuid()) @db.Uuid
+  campaignId        String                @db.Uuid
+  campaign          AdCampaign            @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  provider          String
+  providerAccountId String
+  providerReference String?
+  idempotencyKey    String                @unique
+  requestPayload    Json
+  requestHash       String
+  state             AdPaymentAttemptState @default(CREATED)
+  amountTzs         BigInt
+  phoneNumber       String
+  customerName      String?
+  expiresAt         DateTime?
+  amountReceivedTzs BigInt?
+  lastError         String?
+  lastCheckedAt     DateTime?
+  completedAt       DateTime?
+  /// The confirmed payment this request produced, once the webhook lands.
+  paymentId         String?               @unique @db.Uuid
+  payment           AdCampaignPayment?    @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  createdByUserId   String?               @db.Uuid
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  @@unique([providerAccountId, providerReference])
+  @@index([campaignId, state])
+  @@index([state, updatedAt])
 }
 
 /// The Explore categories a featured campaign can belong to.
