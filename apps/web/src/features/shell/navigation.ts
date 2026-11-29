@@ -16,6 +16,7 @@ import {
   Inbox,
   Layers,
   LayoutDashboard,
+  ListOrdered,
   Mail,
   MapPin,
   Megaphone,
@@ -64,6 +65,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/ads-pricing": BadgeDollarSign,
   "/admin/advertisers": Building2,
   "/admin/banner-inventory": CalendarRange,
+  "/admin/explore-placement": ListOrdered,
   "/admin/commissions": TrendingUp,
   "/admin/controllers": Cpu,
   "/admin/network": Wifi,
@@ -142,6 +144,7 @@ export const SECTIONS: Record<Role, NavSection[]> = {
       item("/admin/advertisers", "nav.advertisers"),
       item("/admin/ads-pricing", "nav.adsPricing"),
       item("/admin/banner-inventory", "nav.bannerInventory"),
+      item("/admin/explore-placement", "nav.explorePlacement"),
     ]),
     section("system", "nav.group.system", [
       item("/admin/listings", "nav.listings"),

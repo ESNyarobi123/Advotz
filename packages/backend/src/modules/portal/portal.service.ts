@@ -44,6 +44,12 @@ import {
 } from "../subscriptions/entitlements.service.js";
 import { bannerSlotsForSite } from "../ads/banner-inventory.service.js";
 import {
+  getExplorePlacementSettings,
+  sponsoredExploreItems,
+  type SponsoredExploreItem,
+} from "../ads/explore-placement.service.js";
+import { placeExploreFeed } from "@advo/contracts";
+import {
   currentCampaignGeneration,
   portalCacheKey,
   readPortalCache,
@@ -435,6 +441,8 @@ type ExploreListing = {
   imageUrl: string | null;
   startsAt: string | null;
   endsAt: string | null;
+  /** True for a paid featured campaign mixed into the organic feed. */
+  sponsored?: boolean;
 };
 
 function exploreListing(l: {
@@ -493,7 +501,8 @@ export async function portalExplore(slug: string) {
   const resolution = await resolveSiteConfig(site.id);
   const config = resolution?.config ?? null;
   const cacheKey = portalCacheKey("explore", site.slug);
-  const revision = `${resolution?.config.configRevision ?? "none"}`;
+  // Campaign and placement writes bump the generation, so the feed refreshes.
+  const revision = `${resolution?.config.configRevision ?? "none"}:${currentCampaignGeneration()}`;
   const cached = readPortalCache<PortalExplorePayload>(cacheKey, revision);
   if (cached) return cached;
 
@@ -511,12 +520,66 @@ export async function portalExplore(slug: string) {
   const ofKind = (kind: string) =>
     listings.filter((l) => l.kind === kind).map(exploreListing);
 
+  // Paid featured campaigns are mixed into the organic feed by the configured
+  // placement rules; organic content alone fills the page when nothing is sold.
+  const audience = { resellerId: site.resellerId, siteId: site.id };
+  const placementSettings = exploreVisible
+    ? await getExplorePlacementSettings().catch(() => null)
+    : null;
+  const sponsored = placementSettings?.enabled
+    ? await Promise.all([
+        sponsoredExploreItems(audience, "EVENTS").catch(() => []),
+        sponsoredExploreItems(audience, "HOLIDAYS").catch(() => []),
+        sponsoredExploreItems(audience, "JOBS").catch(() => []),
+      ])
+    : [[], [], []];
+  const sponsoredListing = (
+    item: SponsoredExploreItem,
+    kind: string,
+  ): ExploreListing => ({
+    id: `sponsored:${item.id}`,
+    kind,
+    title: item.title,
+    organization: item.organization,
+    location: "",
+    employmentType: "",
+    summary: item.summary,
+    description: item.description,
+    venue: null,
+    region: null,
+    link: item.link,
+    contactPhone: item.contactPhone,
+    priceLabel: null,
+    imageUrl: item.imageUrl,
+    startsAt: null,
+    endsAt: null,
+    sponsored: true,
+  });
+  const place = (
+    organic: ExploreListing[],
+    paid: SponsoredExploreItem[],
+    kind: string,
+  ): ExploreListing[] => {
+    if (!placementSettings) return organic;
+    return placeExploreFeed({
+      organic,
+      sponsored: paid.map((item) => sponsoredListing(item, kind)),
+      settings: placementSettings,
+    }).map((entry) => entry.item);
+  };
+
   const payload: PortalExplorePayload = {
     businesses: exploreVisible ? content.businesses : [],
-    jobs: jobsVisible ? ofKind("JOB") : [],
+    jobs: jobsVisible
+      ? place(ofKind("JOB"), sponsored[2] ?? [], "JOB")
+      : [],
     opportunities: jobsVisible ? ofKind("OPPORTUNITY") : [],
-    events: exploreVisible ? ofKind("LOCAL_EVENT") : [],
-    holidays: exploreVisible ? ofKind("HOLIDAY") : [],
+    events: exploreVisible
+      ? place(ofKind("LOCAL_EVENT"), sponsored[0] ?? [], "LOCAL_EVENT")
+      : [],
+    holidays: exploreVisible
+      ? place(ofKind("HOLIDAY"), sponsored[1] ?? [], "HOLIDAY")
+      : [],
     promotionPackages: promoteVisible ? PROMOTION_PACKAGES : [],
     visibility: {
       explore: exploreVisible,

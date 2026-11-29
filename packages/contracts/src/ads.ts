@@ -20,6 +20,16 @@ export const AD_CAMPAIGN_STATUSES = ["DRAFT", "ACTIVE", "PAUSED", "ENDED"] as co
 export type AdCampaignStatus = (typeof AD_CAMPAIGN_STATUSES)[number];
 export const adCampaignStatusSchema = z.enum(AD_CAMPAIGN_STATUSES);
 
+/** The Explore feed a featured campaign belongs to. */
+export const AD_EXPLORE_CATEGORIES = [
+  "PROMOTIONS",
+  "EVENTS",
+  "HOLIDAYS",
+  "JOBS",
+] as const;
+export type AdExploreCategory = (typeof AD_EXPLORE_CATEGORIES)[number];
+export const adExploreCategorySchema = z.enum(AD_EXPLORE_CATEGORIES);
+
 const uuidStringSchema = z.string().uuid();
 
 /**
@@ -114,6 +124,8 @@ export const adCampaignInputSchema = z
     endsAt: z.coerce.date().nullable().default(null),
     /** Null keeps a house campaign (or the current terms when editing). */
     commercial: adCampaignCommercialSchema.nullable().default(null),
+    /** Which Explore feed the creative is placed in; null for banner-only. */
+    exploreCategory: adExploreCategorySchema.nullable().default(null),
   })
   .strict()
   .refine((value) => !value.startsAt || !value.endsAt || value.startsAt <= value.endsAt, {
@@ -204,6 +216,7 @@ export type AdCampaignView = {
   /** Null for an Advo house campaign. */
   advertiser: { id: string; name: string } | null;
   productKey: string | null;
+  exploreCategory: AdExploreCategory | null;
   durationDays: number | null;
   premiumPlacement: boolean;
   partnerResellerId: string | null;

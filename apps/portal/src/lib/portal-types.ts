@@ -55,6 +55,8 @@ export type PortalListing = {
   /** ISO timestamps; null when the source did not give a date. */
   startsAt?: string | null;
   endsAt?: string | null;
+  /** True when a paid featured campaign is mixed into the organic feed. */
+  sponsored?: boolean;
 };
 
 export type PortalSite = {

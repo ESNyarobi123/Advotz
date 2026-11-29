@@ -107,6 +107,11 @@ export function ExploreListingsModal({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-bold leading-tight">{listing.title}</p>
+                    {listing.sponsored ? (
+                      <span className="mt-0.5 inline-block rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--advo-muted)]">
+                        {t("portal.sponsored")}
+                      </span>
+                    ) : null}
                     {listing.organization ? (
                       <p className="text-xs text-[var(--advo-muted)]">{listing.organization}</p>
                     ) : null}

@@ -153,20 +153,32 @@ period is a later refinement.
 - Admin → Ads manager → Banner inventory: pick a hotspot, see the seven
   positions, reserve a campaign for a period, and release with a reason.
 
+## Implemented: Explore placement engine (Phase One, slice 5)
+
+- A campaign placed on `ads.explore` now names its category (`PROMOTIONS`,
+  `EVENTS`, `HOLIDAYS` or `JOBS`); only campaigns in a category enter that feed.
+- A pure engine (`placeExploreFeed`) reserves the top N positions for paid
+  campaigns and inserts one more paid row after every N organic listings. Paid
+  rows that never reach an insert are appended, so nothing sold is lost.
+- Organic content alone fills the page when nothing is sold; placement can be
+  switched off entirely.
+- Competing campaigns rotate hourly by a deterministic hash, so premium
+  positions are shared fairly without a counter.
+- Settings live in `SystemSetting` (`portal.explorePlacement`) and are edited in
+  Admin → Ads manager → Explore placement. The guest Explore feed mixes paid and
+  organic rows in one list and marks paid rows as Sponsored.
+
 ## Next slices (in order)
 
 1. **Online payment link** — generate a Snippe payment link for a paid campaign,
    confirm through the existing webhook inbox, and let the same
    `AdCampaignPayment` row carry the provider reference. (Offline recording is
    already in place.)
-2. **Explore placement engine** — paid featured campaigns and organic/AI
-   listings in one configurable placement (reserved featured positions plus
-   sponsored inserts), with a rotation rule for competing campaigns.
-3. **Promotion request → campaign conversion** — the existing lead form becomes
+2. **Promotion request → campaign conversion** — the existing lead form becomes
    the entry point to a paid, approved campaign without duplicating listings.
-4. **Advertiser accounts and self-service** — registration, ownership
+3. **Advertiser accounts and self-service** — registration, ownership
    verification, dashboard and renewals.
-5. **Partner referral commissions** — referral codes, commission policies per
+4. **Partner referral commissions** — referral codes, commission policies per
    partner package, free credits and reversals.
-6. **Analytics** — impression/click events (real visibility, not seven per page
+5. **Analytics** — impression/click events (real visibility, not seven per page
    view), campaign performance and the revenue dashboard.

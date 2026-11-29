@@ -463,6 +463,7 @@ describe("plan feature control (section 16 acceptance cases)", () => {
       startsAt: null,
       endsAt: null,
       commercial: null,
+      exploreCategory: null,
     });
 
     expect((await portalAds(sponsored.slug, "ads.banner")).campaigns.map((c) => c.id)).toEqual([campaign.id]);
@@ -494,6 +495,7 @@ describe("plan feature control (section 16 acceptance cases)", () => {
       startsAt: null,
       endsAt: null,
       commercial: null,
+      exploreCategory: null,
     });
     expect((await portalAds(other.slug, "ads.banner")).campaigns.map((c) => c.id)).toEqual([targeted.id]);
     expect((await portalAds(mine.slug, "ads.banner")).campaigns).toEqual([]);
@@ -508,6 +510,7 @@ describe("plan feature control (section 16 acceptance cases)", () => {
       creative: { business: "Cafe", title: "Hello", description: "", cta: "Learn more", theme: "cafe" },
       targeting: { resellerIds: [fleet.resellerId], siteIds: [] },
       commercial: null,
+      exploreCategory: null,
       startsAt: null,
       endsAt: null,
     });

@@ -164,6 +164,7 @@ const baseEn = {
   "nav.adsPricing": "Pricing & discounts",
   "nav.advertisers": "Advertisers",
   "nav.bannerInventory": "Banner inventory",
+  "nav.explorePlacement": "Explore placement",
   "nav.promotionRequests": "Promotion requests",
 
   // ── Session shell ────────────────────────────────────────────────────────
@@ -1121,6 +1122,7 @@ const baseEn = {
     "No holiday offers are listed right now. Check back soon.",
   "portal.holidayOpen": "View offer",
   "portal.listingWhen": "When",
+  "portal.sponsored": "Sponsored",
   "portal.listingWhere": "Where",
   "portal.listingCall": "Call",
   "portal.promotionTitle": "Promote your business",
@@ -1243,6 +1245,7 @@ const baseSw: Record<BaseMessageKey, string> = {
   "nav.adsPricing": "Bei & punguzo",
   "nav.advertisers": "Watangazaji",
   "nav.bannerInventory": "Nafasi za mabango",
+  "nav.explorePlacement": "Mpangilio wa Explore",
   "nav.promotionRequests": "Maombi ya matangazo",
 
   "shell.sessionFailed": "Imeshindwa kupakia kipindi chako: {reason}",
@@ -2206,6 +2209,7 @@ const baseSw: Record<BaseMessageKey, string> = {
     "Hakuna ofa za likizo zilizoorodheshwa kwa sasa. Rudi baadaye.",
   "portal.holidayOpen": "Tazama ofa",
   "portal.listingWhen": "Lini",
+  "portal.sponsored": "Imedhaminiwa",
   "portal.listingWhere": "Wapi",
   "portal.listingCall": "Piga simu",
   "portal.promotionTitle": "Tangaza biashara yako",

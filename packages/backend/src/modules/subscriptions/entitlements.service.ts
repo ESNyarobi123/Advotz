@@ -770,6 +770,7 @@ export function campaignView(
       ? { id: row.advertiser.id, name: row.advertiser.name }
       : null,
     productKey: row.productKey,
+    exploreCategory: row.exploreCategory,
     durationDays: row.durationDays,
     premiumPlacement: row.premiumPlacement,
     partnerResellerId: row.partnerResellerId,

@@ -17,6 +17,7 @@ import {
 } from "@advo/api-client";
 import { AdvoKpi, Notice, SoftIcon, StatusChip } from "@advo/ui";
 import {
+  AD_EXPLORE_CATEGORIES,
   AD_PAYMENT_METHODS,
   AD_THEMES,
   type AdCampaignStatus,
@@ -444,6 +445,13 @@ function CampaignCard({
               : t("admin.campaigns.placement.explore")}
           </span>
         ))}
+        {campaign.exploreCategory ? (
+          <span className="rounded-full bg-advo-violet-soft px-2.5 py-1 text-[11px] font-bold text-advo-violet">
+            {t(
+              `admin.campaigns.exploreCategory.${campaign.exploreCategory}`,
+            )}
+          </span>
+        ) : null}
         {campaign.targeting.resellerIds.length === 0 &&
         campaign.targeting.siteIds.length === 0 ? (
           <span className="rounded-full bg-advo-blue-soft px-2.5 py-1 text-[11px] font-bold text-advo-blue">
@@ -728,6 +736,9 @@ function CampaignFormModal({
    * asynchronously — the optimised URL only exists once the server has answered.
    */
   const [imageUrl, setImageUrl] = useState(campaign?.creative.imageUrl ?? "");
+  const [exploreCategory, setExploreCategory] = useState(
+    campaign?.exploreCategory ?? "",
+  );
 
   // Commercial terms: who is paying, for what, and the price the server quotes.
   const advertisers = useResource<AdvertiserRow[]>("/admin/advertisers");
@@ -796,6 +807,7 @@ function CampaignFormModal({
               voucherCode: voucherCode.trim() || null,
             }
           : null,
+      exploreCategory: exploreCategory || null,
     };
     if (campaign) {
       await api.put(`/admin/campaigns/${campaign.id}`, payload);
@@ -821,6 +833,7 @@ function CampaignFormModal({
     setPlacements(campaign?.placements ?? ["ads.banner"]);
     setTheme(campaign?.creative.theme ?? "cafe");
     setImageUrl(campaign?.creative.imageUrl ?? "");
+    setExploreCategory(campaign?.exploreCategory ?? "");
     setPaid(Boolean(campaign?.advertiser));
     setAdvertiserId(campaign?.advertiser?.id ?? "");
     setProductKey(campaign?.productKey ?? "");
@@ -843,6 +856,7 @@ function CampaignFormModal({
     campaign?.durationDays,
     campaign?.premiumPlacement,
     campaign?.partnerResellerId,
+    campaign?.exploreCategory,
   ]);
 
   // Pick the first product once the catalogue arrives, so a paid campaign has
@@ -1016,6 +1030,35 @@ function CampaignFormModal({
                         {t("admin.campaigns.form.placementsHint")}
                       </p>
                     </div>
+                    {placements.includes("ads.explore") ? (
+                      <div className="mt-3">
+                        <SelectField
+                          label={t("admin.campaigns.form.exploreCategory")}
+                          name="exploreCategory"
+                          onChange={(e) =>
+                            setExploreCategory(e.target.value)
+                          }
+                          options={[
+                            {
+                              value: "",
+                              label: t(
+                                "admin.campaigns.form.exploreCategoryNone",
+                              ),
+                            },
+                            ...AD_EXPLORE_CATEGORIES.map((category) => ({
+                              value: category,
+                              label: t(
+                                `admin.campaigns.exploreCategory.${category}`,
+                              ),
+                            })),
+                          ]}
+                          value={exploreCategory}
+                        />
+                        <p className="mt-1.5 text-[11px] text-advo-muted">
+                          {t("admin.campaigns.form.exploreCategoryHint")}
+                        </p>
+                      </div>
+                    ) : null}
                   </FormSection>
 
                   <FormSection

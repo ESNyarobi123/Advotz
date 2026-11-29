@@ -3,6 +3,7 @@ import {
   adBannerSlotInputSchema,
   adCampaignPaymentInputSchema,
   adDiscountInputSchema,
+  explorePlacementSettingsSchema,
   adDiscountUpdateSchema,
   adProductInputSchema,
   adProductUpdateSchema,
@@ -138,6 +139,10 @@ import {
   listSiteBannerSlots,
   releaseBannerSlot,
 } from "../ads/banner-inventory.service.js";
+import {
+  getExplorePlacementSettings,
+  saveExplorePlacementSettings,
+} from "../ads/explore-placement.service.js";
 import {
   applyPlanMigration as applyPlanMigrationNow,
   cancelPlanMigration as cancelPlanMigrationRow,
@@ -474,6 +479,17 @@ export class AdminController {
   @Delete("advertisers/:id")
   async deleteAdvertiser(@CurrentUser() a: RequestActor, @Param("id") advertiserId: string, @Body() body: unknown) {
     return deleteAdvertiser(a.id, id(advertiserId), parse(reasonSchema, body).reason);
+  }
+
+  // ── Explore placement ──
+  @Get("explore-placement")
+  explorePlacement() {
+    return getExplorePlacementSettings();
+  }
+
+  @Put("explore-placement")
+  async saveExplorePlacement(@CurrentUser() a: RequestActor, @Body() body: unknown) {
+    return saveExplorePlacementSettings(a.id, parse(explorePlacementSettingsSchema, body));
   }
 
   // ── Captive-portal banner inventory ──

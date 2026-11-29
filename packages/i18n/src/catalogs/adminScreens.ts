@@ -1400,6 +1400,33 @@ export const adminScreensEn = {
   "admin.bannerInventory.state.RESERVED": "Reserved",
   "admin.bannerInventory.state.ACTIVE": "Active",
   "admin.bannerInventory.state.RELEASED": "Released",
+  "admin.explorePlacement.eyebrow": "Advertising · Explore",
+  "admin.explorePlacement.title": "Explore placement",
+  "admin.explorePlacement.description":
+    "Decide where paid featured campaigns sit among organic Events, Holidays and Jobs listings.",
+  "admin.explorePlacement.enabled": "Mix paid campaigns into Explore",
+  "admin.explorePlacement.enabledHint":
+    "Off shows organic listings only; paid campaigns still run on the banner.",
+  "admin.explorePlacement.featuredSlots": "Featured slots at the top",
+  "admin.explorePlacement.featuredHint":
+    "0–5 positions reserved for paid campaigns.",
+  "admin.explorePlacement.sponsoredEvery": "One paid insert after every N listings",
+  "admin.explorePlacement.everyHint":
+    "1–10 organic rows between paid inserts.",
+  "admin.explorePlacement.preview":
+    "With these settings the first {slots} paid campaigns sit at the top, and the next one appears after every {every} organic listings.",
+  "admin.explorePlacement.save": "Save placement",
+  "admin.explorePlacement.saved": "Placement settings saved.",
+  "admin.explorePlacement.note":
+    "Paid campaigns rotate hourly, so competing campaigns share premium positions fairly.",
+  "admin.campaigns.form.exploreCategory": "Explore category",
+  "admin.campaigns.form.exploreCategoryHint":
+    "Where this creative appears in Explore; the banner ignores it.",
+  "admin.campaigns.form.exploreCategoryNone": "Not featured in Explore",
+  "admin.campaigns.exploreCategory.PROMOTIONS": "Promotions & Offers",
+  "admin.campaigns.exploreCategory.EVENTS": "Local Events",
+  "admin.campaigns.exploreCategory.HOLIDAYS": "Local Holidays",
+  "admin.campaigns.exploreCategory.JOBS": "Jobs & Opportunities",
 
   // ── Plans · version migrations ───────────────────────────────────────────
   "admin.plans.migration.action": "Migrate subscribers",
@@ -4763,6 +4790,33 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.bannerInventory.state.RESERVED": "Imehifadhiwa",
   "admin.bannerInventory.state.ACTIVE": "Inatumika",
   "admin.bannerInventory.state.RELEASED": "Imeachiliwa",
+  "admin.explorePlacement.eyebrow": "Matangazo · Explore",
+  "admin.explorePlacement.title": "Mpangilio wa Explore",
+  "admin.explorePlacement.description":
+    "Amua wapi kampeni za kulipia zinakaa kati ya matukio, likizo na kazi za asili.",
+  "admin.explorePlacement.enabled": "Changanya kampeni za kulipia kwenye Explore",
+  "admin.explorePlacement.enabledHint":
+    "Ikiwa imezimwa, listings za asili pekee huonekana; kampeni za kulipia zinaendelea kwenye bango.",
+  "admin.explorePlacement.featuredSlots": "Nafasi maalum juu",
+  "admin.explorePlacement.featuredHint":
+    "Nafasi 0–5 zilizotengwa kwa kampeni za kulipia.",
+  "admin.explorePlacement.sponsoredEvery": "Tangazo moja baada ya kila listings N",
+  "admin.explorePlacement.everyHint":
+    "Mistari 1–10 ya asili kati ya matangazo.",
+  "admin.explorePlacement.preview":
+    "Kwa mipangilio hii kampeni {slots} za kwanza za kulipia zinakaa juu, na inayofuata huonekana baada ya kila listings {every} za asili.",
+  "admin.explorePlacement.save": "Hifadhi mpangilio",
+  "admin.explorePlacement.saved": "Mipangilio ya mpangilio imehifadhiwa.",
+  "admin.explorePlacement.note":
+    "Kampeni za kulipia huzunguka kila saa, hivyo zinashiriki nafasi maalum kwa haki.",
+  "admin.campaigns.form.exploreCategory": "Kundi la Explore",
+  "admin.campaigns.form.exploreCategoryHint":
+    "Mahali ubunifu huu unaonekana kwenye Explore; bango haliathiriki.",
+  "admin.campaigns.form.exploreCategoryNone": "Hakuna kwenye Explore",
+  "admin.campaigns.exploreCategory.PROMOTIONS": "Matangazo na Ofa",
+  "admin.campaigns.exploreCategory.EVENTS": "Matukio ya Karibu",
+  "admin.campaigns.exploreCategory.HOLIDAYS": "Likizo za Karibu",
+  "admin.campaigns.exploreCategory.JOBS": "Kazi na Fursa",
 
   // ── Plans · version migrations ───────────────────────────────────────────
   "admin.plans.migration.action": "Hamisha wateja",

@@ -1781,6 +1781,8 @@ model AdCampaign {
   advertiser      Advertiser?      @relation(fields: [advertiserId], references: [id], onDelete: SetNull)
   /// Permanent key from the price catalogue; null for a house campaign.
   productKey      String?
+  /// Which Explore feed this campaign's `ads.explore` creative belongs to.
+  exploreCategory AdExploreCategory?
   durationDays    Int?
   /// Whether the premium/first placement was bought.
   premiumPlacement Boolean         @default(false)
@@ -1888,6 +1890,14 @@ model AdCampaignPayment {
   updatedAt         DateTime        @updatedAt
 
   @@index([campaignId, state])
+}
+
+/// The Explore categories a featured campaign can belong to.
+enum AdExploreCategory {
+  PROMOTIONS
+  EVENTS
+  HOLIDAYS
+  JOBS
 }
 
 /// The five distribution channels the one advertising engine sells.
