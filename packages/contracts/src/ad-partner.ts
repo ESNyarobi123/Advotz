@@ -191,3 +191,57 @@ export type PartnerDashboard = {
   referrals: PartnerReferralRow[];
   commissions: AdPartnerCommissionView[];
 };
+
+/** How many months of statement a partner may ask for. */
+export const partnerStatementQuerySchema = z
+  .object({
+    months: z.coerce.number().int().min(1).max(24).default(6),
+  })
+  .strict();
+export type PartnerStatementQuery = z.infer<typeof partnerStatementQuerySchema>;
+
+export const PARTNER_STATEMENT_KINDS = [
+  "COMMISSION_RELEASE",
+  "COMMISSION_REVERSAL",
+  "WITHDRAWAL",
+] as const;
+export type PartnerStatementKind = (typeof PARTNER_STATEMENT_KINDS)[number];
+
+/** One month of the partner's advertising payout statement. */
+export type PartnerStatementMonth = {
+  /** `YYYY-MM`, in UTC. */
+  month: string;
+  /** Commissions whose hold finished this month. */
+  releasedTzs: string;
+  /** Commissions removed because their payment was refunded. */
+  reversedTzs: string;
+  /** Withdrawals from the reseller wallet completed this month. */
+  withdrawnTzs: string;
+  /** `released - reversed - withdrawn`. */
+  netTzs: string;
+  entries: number;
+};
+
+export type PartnerStatementEntry = {
+  id: string;
+  at: string;
+  kind: PartnerStatementKind;
+  label: string;
+  amountTzs: string;
+  /** Withdrawal state; null for commission rows. */
+  state: string | null;
+};
+
+/**
+ * A partner's monthly statement: advertising commission releases and reversals
+ * next to what left their wallet, newest month first.
+ */
+export type PartnerStatement = {
+  partner: {
+    resellerId: string;
+    businessName: string;
+    code: string | null;
+  };
+  months: PartnerStatementMonth[];
+  entries: PartnerStatementEntry[];
+};

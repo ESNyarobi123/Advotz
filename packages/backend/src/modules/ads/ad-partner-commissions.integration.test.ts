@@ -11,6 +11,8 @@ import {
   createAdPartnerPolicy,
   listAdPartnerCommissions,
   partnerCommissionDashboard,
+  partnerStatement,
+  partnerStatementCsv,
   releaseDueAdPartnerCommissions,
   resolveAdPartnerCode,
   setAdPartnerCode,
@@ -348,5 +350,109 @@ describe("advertising partner commissions", () => {
     });
     expect(a.referrals.map((row) => row.campaignId)).toEqual([campaignAId]);
     expect(a.commissions[0]?.partnerResellerId).toBe(partnerAId);
+  });
+});
+
+describe("partner payout statement", () => {
+  it("summarises releases, reversals and completed withdrawals by month", async () => {
+    const destination = await prisma.payoutDestination.create({
+      data: {
+        ownerType: "RESELLER",
+        ownerId: partnerAId,
+        recipientName: "Partner A",
+        phone: "+255700000000",
+        verifiedAt: new Date(),
+      },
+    });
+    const now = new Date();
+    const requested = new Date(now.getTime() - 5 * DAY);
+    await prisma.withdrawal.create({
+      data: {
+        ownerType: "RESELLER",
+        ownerId: partnerAId,
+        destinationId: destination.id,
+        destinationSnapshot: {},
+        amountTzs: 1_500n,
+        providerFeeTzs: 0n,
+        platformFeeTzs: 0n,
+        totalDebitTzs: 1_500n,
+        feeQuoteSnapshot: {},
+        quotedAt: requested,
+        state: "COMPLETED",
+        requestIdempotencyKey: "statement-1",
+        createdAt: requested,
+      },
+    });
+    await prisma.withdrawal.create({
+      data: {
+        ownerType: "RESELLER",
+        ownerId: partnerAId,
+        destinationId: destination.id,
+        destinationSnapshot: {},
+        amountTzs: 2_000n,
+        providerFeeTzs: 0n,
+        platformFeeTzs: 0n,
+        totalDebitTzs: 2_000n,
+        feeQuoteSnapshot: {},
+        quotedAt: now,
+        state: "REJECTED",
+        requestIdempotencyKey: "statement-2",
+        createdAt: now,
+      },
+    });
+
+    const statement = await partnerStatement(partnerAId, 6);
+    expect(statement.partner).toMatchObject({
+      resellerId: partnerAId,
+      businessName: "Partner A",
+      code: null,
+    });
+    expect(statement.months).toHaveLength(6);
+
+    const monthKey = `${now.getUTCFullYear()}-${String(
+      now.getUTCMonth() + 1,
+    ).padStart(2, "0")}`;
+    expect(statement.months[0]).toMatchObject({
+      month: monthKey,
+      releasedTzs: "6000",
+      reversedTzs: "6000",
+      withdrawnTzs: "1500",
+      netTzs: "-1500",
+      entries: 4,
+    });
+    expect(
+      statement.entries.map((row) => row.kind).sort(),
+    ).toEqual([
+      "COMMISSION_RELEASE",
+      "COMMISSION_REVERSAL",
+      "WITHDRAWAL",
+      "WITHDRAWAL",
+    ]);
+    expect(
+      statement.entries.find((row) => row.state === "COMPLETED")?.amountTzs,
+    ).toBe("1500");
+    expect(
+      statement.entries.find((row) => row.state === "REJECTED")?.amountTzs,
+    ).toBe("2000");
+  });
+
+  it("keeps each partner's statement to their own wallet", async () => {
+    const b = await partnerStatement(partnerBId, 6);
+    expect(b.entries.filter((row) => row.kind === "WITHDRAWAL")).toEqual([]);
+    expect(
+      b.entries.every((row) => row.kind !== "COMMISSION_REVERSAL"),
+    ).toBe(true);
+  });
+
+  it("exports the statement as CSV", async () => {
+    const { filename, csv } = await partnerStatementCsv(partnerAId, 6);
+    expect(filename).toMatch(/^advo-partner-statement-\d{4}-\d{2}\.csv$/);
+    expect(csv.split("\n")[0]).toBe(
+      "month,date,type,reference,amount_tzs,state",
+    );
+    expect(csv).toContain("COMMISSION_RELEASE");
+    expect(csv).toContain("COMMISSION_REVERSAL");
+    expect(csv).toContain("WITHDRAWAL");
+    expect(csv).toContain(",COMPLETED");
   });
 });

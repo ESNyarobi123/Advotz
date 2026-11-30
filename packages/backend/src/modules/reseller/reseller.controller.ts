@@ -20,6 +20,7 @@ import {
   FEATURE_LOCKED_BY_PLAN,
   payoutDestinationInputSchema,
   packageStatusInputSchema,
+  partnerStatementQuerySchema,
   promotionRequestStateInputSchema,
   renameSchema,
   siteInputSchema,
@@ -73,7 +74,11 @@ import {
   renameVoucherGroup,
 } from "../catalog/vouchers.service.js";
 import { accountHistory, walletSummary } from "../ledger/ledger.service.js";
-import { partnerCommissionDashboard } from "../ads/ad-partner-commissions.service.js";
+import {
+  partnerCommissionDashboard,
+  partnerStatement,
+  partnerStatementCsv,
+} from "../ads/ad-partner-commissions.service.js";
 import {
   archiveSite,
   createDeviceWifi,
@@ -187,6 +192,35 @@ export class ResellerController {
   @Get("advertising")
   advertising(@CurrentUser() a: RequestActor) {
     return partnerCommissionDashboard(requireResellerId(a));
+  }
+
+  /** Monthly advertising commission and wallet withdrawals, newest first. */
+  @Get("advertising/statement")
+  advertisingStatement(
+    @CurrentUser() a: RequestActor,
+    @Query() query: Record<string, string | undefined>,
+  ) {
+    return partnerStatement(
+      requireResellerId(a),
+      parse(partnerStatementQuerySchema, query).months,
+    );
+  }
+
+  @Get("advertising/statement/export.csv")
+  async advertisingStatementCsv(
+    @CurrentUser() a: RequestActor,
+    @Query() query: Record<string, string | undefined>,
+    @Res() res: HttpReply,
+  ) {
+    const { filename, csv } = await partnerStatementCsv(
+      requireResellerId(a),
+      parse(partnerStatementQuerySchema, query).months,
+    );
+    res
+      .header("Content-Type", "text/csv; charset=utf-8")
+      .header("Content-Disposition", `attachment; filename="${filename}"`)
+      .header("Cache-Control", "no-store")
+      .send(csv);
   }
 
   // ── Subscription ──

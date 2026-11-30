@@ -453,7 +453,24 @@ period is a later refinement.
 - The image rule is unchanged: an edit may only use a `CAMPAIGN_CREATIVE` asset
   uploaded by that advertiser, and every edit is audited.
 
-## Next slices (in order)
+## Implemented: partner payout statement (Phase Two, slice 20)
 
-1. **Partner payout statement** — the partner view links to the wallet today;
-  a monthly statement would show commission releases and withdrawals together.
+- The partner's Advertising referrals page now carries a **Payout statement**:
+  one row per month with commission released, commission reversed, withdrawals
+  completed from the wallet, and the net of the three. The period is selectable
+  at 3, 6 or 12 months and defaults to 6.
+- Entries below the table list each event with its date, campaign (or the
+  withdrawal state), amount and state chip, newest first.
+- Only commission whose hold actually finished is a release; a refunded
+  commission is a reversal in the month it was reversed. Withdrawals come from
+  the reseller wallet, which also holds ordinary sales commission — the hint
+  says so, and only `COMPLETED` payouts count in the withdrawn column, while
+  failed or rejected requests remain visible as entries.
+- `GET /reseller/advertising/statement?months=N` is scoped by the session's
+  reseller id, and `GET .../statement/export.csv` downloads the same entries
+  for the partner's records.
+
+## Status
+
+All Phase Two slices planned for the Ads manager are implemented. Nothing in
+this blueprint is left open.

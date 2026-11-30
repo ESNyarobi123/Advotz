@@ -7,6 +7,9 @@ import type {
   AdPartnerPolicyView,
   AdPartnerSummary,
   PartnerDashboard,
+  PartnerStatement,
+  PartnerStatementEntry,
+  PartnerStatementMonth,
 } from "@advo/contracts";
 import { prisma, type Prisma } from "@advo/db";
 import { audit } from "../../common/events.js";
@@ -744,5 +747,191 @@ export async function partnerCommissionDashboard(
       };
     }),
     commissions: commissions.map(commissionView),
+  };
+}
+
+/* ───────────────────────────── Payout statement ───────────────────────────── */
+
+function utcMonthKey(date: Date): string {
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function csvCell(value: string | number | null | undefined): string {
+  const text = value == null ? "" : String(value);
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/**
+ * The partner's monthly statement.
+ *
+ * Every advertising commission that finished its hold is a release in that
+ * month; one removed by a refund is a reversal. Withdrawals come from the
+ * reseller wallet, which also holds ordinary sales commission, so they are
+ * shown as wallet withdrawals and only completed ones count towards the month's
+ * payout. Scoped by the session's reseller id.
+ */
+export async function partnerStatement(
+  resellerId: string,
+  months = 6,
+  now: Date = new Date(),
+): Promise<PartnerStatement> {
+  const reseller = await prisma.reseller.findUnique({
+    where: { id: resellerId },
+    select: { id: true, businessName: true, adPartnerCode: true },
+  });
+  if (!reseller) notFound("Reseller not found");
+
+  const count = Math.min(Math.max(Math.trunc(months), 1), 24);
+  const from = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (count - 1), 1),
+  );
+
+  const [commissions, withdrawals] = await Promise.all([
+    prisma.adPartnerCommission.findMany({
+      where: {
+        partnerResellerId: resellerId,
+        OR: [{ releasedAt: { gte: from } }, { reversedAt: { gte: from } }],
+      },
+      include: { campaign: { select: { name: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+    }),
+    prisma.withdrawal.findMany({
+      where: {
+        ownerType: "RESELLER",
+        ownerId: resellerId,
+        createdAt: { gte: from },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: {
+        id: true,
+        amountTzs: true,
+        state: true,
+        createdAt: true,
+      },
+    }),
+  ]);
+
+  type Bucket = {
+    released: bigint;
+    reversed: bigint;
+    withdrawn: bigint;
+    entries: number;
+  };
+  const buckets = new Map<string, Bucket>();
+  for (let index = 0; index < count; index += 1) {
+    const key = utcMonthKey(
+      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - index, 1)),
+    );
+    buckets.set(key, { released: 0n, reversed: 0n, withdrawn: 0n, entries: 0 });
+  }
+
+  const entries: PartnerStatementEntry[] = [];
+
+  for (const row of commissions) {
+    const amountTzs = row.amountTzs.toString();
+    if (row.releasedAt && row.releasedAt >= from) {
+      const bucket = buckets.get(utcMonthKey(row.releasedAt));
+      if (bucket) {
+        bucket.released += row.amountTzs;
+        bucket.entries += 1;
+      }
+      entries.push({
+        id: `${row.id}:release`,
+        at: row.releasedAt.toISOString(),
+        kind: "COMMISSION_RELEASE",
+        label: row.campaign.name,
+        amountTzs,
+        state: null,
+      });
+    }
+    if (row.reversedAt && row.reversedAt >= from) {
+      const bucket = buckets.get(utcMonthKey(row.reversedAt));
+      if (bucket) {
+        bucket.reversed += row.amountTzs;
+        bucket.entries += 1;
+      }
+      entries.push({
+        id: `${row.id}:reversal`,
+        at: row.reversedAt.toISOString(),
+        kind: "COMMISSION_REVERSAL",
+        label: row.campaign.name,
+        amountTzs,
+        state: null,
+      });
+    }
+  }
+
+  for (const row of withdrawals) {
+    const bucket = buckets.get(utcMonthKey(row.createdAt));
+    if (bucket) {
+      bucket.entries += 1;
+      // Only a completed payout has actually left the wallet; a request that
+      // failed or was rejected puts the money back.
+      if (row.state === "COMPLETED") bucket.withdrawn += row.amountTzs;
+    }
+    entries.push({
+      id: row.id,
+      at: row.createdAt.toISOString(),
+      kind: "WITHDRAWAL",
+      label: "Wallet withdrawal",
+      amountTzs: row.amountTzs.toString(),
+      state: row.state,
+    });
+  }
+
+  entries.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+
+  const monthsView: PartnerStatementMonth[] = [];
+  for (const [month, bucket] of buckets) {
+    monthsView.push({
+      month,
+      releasedTzs: bucket.released.toString(),
+      reversedTzs: bucket.reversed.toString(),
+      withdrawnTzs: bucket.withdrawn.toString(),
+      netTzs: (
+        bucket.released -
+        bucket.reversed -
+        bucket.withdrawn
+      ).toString(),
+      entries: bucket.entries,
+    });
+  }
+
+  return {
+    partner: {
+      resellerId: reseller.id,
+      businessName: reseller.businessName,
+      code: reseller.adPartnerCode,
+    },
+    months: monthsView,
+    entries: entries.slice(0, 200),
+  };
+}
+
+/** The same statement as a CSV a partner can keep or send to their accountant. */
+export async function partnerStatementCsv(
+  resellerId: string,
+  months = 6,
+  now: Date = new Date(),
+): Promise<{ filename: string; csv: string }> {
+  const statement = await partnerStatement(resellerId, months, now);
+  const header = ["month", "date", "type", "reference", "amount_tzs", "state"];
+  const rows = statement.entries.map((entry) =>
+    [
+      entry.at.slice(0, 7),
+      entry.at,
+      entry.kind,
+      entry.label,
+      entry.amountTzs,
+      entry.state ?? "",
+    ]
+      .map(csvCell)
+      .join(","),
+  );
+  return {
+    filename: `advo-partner-statement-${statement.months[0]?.month ?? now.toISOString().slice(0, 10)}.csv`,
+    csv: [header.join(","), ...rows].join("\n"),
   };
 }
