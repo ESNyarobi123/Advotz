@@ -420,13 +420,29 @@ period is a later refinement.
 - Admin → Partner commissions remains the desk that assigns codes and rules and
   sees every partner; this page is the partner's own read-only view.
 
+## Implemented: multi-channel promotion conversion (Phase Two, slice 18)
+
+- Converting a guest promotion lead now asks which channel it belongs to:
+  Captive Portal, Promotions, Events, Holidays or Jobs. The default stays the
+  Captive Portal banner, so the old one-click path is unchanged.
+- Every channel except Captive Portal becomes an `ads.explore` campaign, with
+  `exploreCategory` set to that channel, so the lead lands on the surface the
+  guest actually asked about instead of a banner slide.
+- The product is chosen from the channel's catalogue: the admin may pick one
+  explicitly, otherwise the first active product that sells the lead's package
+  duration is used. A product from another channel, or one without that
+  duration, is refused rather than silently substituted.
+- The quoted price still governs. When the catalogue price differs, conversion
+  is refused until the admin ticks "I confirmed the new price with the guest";
+  the audit entry records the quoted amount, catalogue amount and whether the
+  change was acknowledged.
+- `PROMOTION_PACKAGE_DAYS` is the single package-to-duration mapping, so the
+  lead form, the conversion and the seeded catalogue rates cannot drift apart.
+
 ## Next slices (in order)
 
-1. **Promotion lead conversion for Events/Holidays/Jobs** — conversion today
-   creates banner campaigns from guest leads; the other channels can reuse the
-   same path.
-2. **Advertiser creative editing after rejection** — a rejected booking can be
-  resubmitted, but the creative fields are not editable yet; this would let the
-  advertiser fix the note's issue and resubmit in place.
-3. **Partner payout statement** — the partner view links to the wallet today;
+1. **Advertiser creative editing after rejection** — a rejected booking can be
+   resubmitted, but the creative fields are not editable yet; this would let the
+   advertiser fix the note's issue and resubmit in place.
+2. **Partner payout statement** — the partner view links to the wallet today;
   a monthly statement would show commission releases and withdrawals together.

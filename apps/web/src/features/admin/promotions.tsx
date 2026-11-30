@@ -1,9 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, Card, Input, Modal, useOverlayState } from "@heroui/react";
 import { formatDateTime, formatTzs } from "@advo/api-client";
 import { AdvoKpi, Notice, SoftIcon, StatusChip } from "@advo/ui";
+import {
+  AD_CHANNELS,
+  PROMOTION_PACKAGE_DAYS,
+  type AdChannel,
+} from "@advo/contracts";
+import type { AdProductRow } from "@/features/admin/ads-pricing";
 import {
   Ban,
   CheckCircle2,
@@ -16,7 +22,11 @@ import {
   UserCheck,
   XCircle,
 } from "lucide-react";
-import { PageHero, ResourceView, SectionHeader } from "@/features/common/components";
+import {
+  PageHero,
+  ResourceView,
+  SectionHeader,
+} from "@/features/common/components";
 import { ReasonDialog } from "@/features/common/reason-dialog";
 import { api, errorMessage } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
@@ -61,9 +71,18 @@ type PromotionResponse = {
   counts: { all: number; states: Partial<Record<PromotionState, number>> };
 };
 
-const STATES: PromotionState[] = ["NEW", "CONTACTED", "COMPLETED", "REJECTED", "VOID"];
+const STATES: PromotionState[] = [
+  "NEW",
+  "CONTACTED",
+  "COMPLETED",
+  "REJECTED",
+  "VOID",
+];
 
-const STATE_TONE: Record<PromotionState, "success" | "warning" | "default" | "danger" | "accent"> = {
+const STATE_TONE: Record<
+  PromotionState,
+  "success" | "warning" | "default" | "danger" | "accent"
+> = {
   NEW: "accent",
   CONTACTED: "warning",
   COMPLETED: "success",
@@ -71,13 +90,24 @@ const STATE_TONE: Record<PromotionState, "success" | "warning" | "default" | "da
   VOID: "default",
 };
 
-const KPI_TONE: Record<PromotionState, "accent" | "gold" | "success" | "violet" | "teal"> = {
+const KPI_TONE: Record<
+  PromotionState,
+  "accent" | "gold" | "success" | "violet" | "teal"
+> = {
   NEW: "accent",
   CONTACTED: "gold",
   COMPLETED: "success",
   REJECTED: "violet",
   VOID: "teal",
 };
+
+const CHANNEL_KEY = {
+  CAPTIVE_PORTAL: "admin.adsPricing.channel.CAPTIVE_PORTAL",
+  PROMOTIONS: "admin.adsPricing.channel.PROMOTIONS",
+  EVENTS: "admin.adsPricing.channel.EVENTS",
+  HOLIDAYS: "admin.adsPricing.channel.HOLIDAYS",
+  JOBS: "admin.adsPricing.channel.JOBS",
+} as const satisfies Record<AdChannel, string>;
 
 const STATE_ICON: Record<PromotionState, typeof Inbox> = {
   NEW: Inbox,
@@ -90,6 +120,7 @@ const STATE_ICON: Record<PromotionState, typeof Inbox> = {
 export function AdminPromotionsScreen() {
   const { t } = useI18n();
   const promotions = useResource<PromotionResponse>("/admin/promotions");
+  const products = useResource<AdProductRow[]>("/admin/ad-products");
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState<"ALL" | PromotionState>("ALL");
   const [reasonTarget, setReasonTarget] = useState<{
@@ -99,6 +130,10 @@ export function AdminPromotionsScreen() {
   const [convertTarget, setConvertTarget] = useState<PromotionRow | null>(null);
   const [convertPending, setConvertPending] = useState(false);
   const [convertError, setConvertError] = useState<string | null>(null);
+  const [convertChannel, setConvertChannel] =
+    useState<AdChannel>("CAPTIVE_PORTAL");
+  const [convertProductKey, setConvertProductKey] = useState("");
+  const [acknowledgePrice, setAcknowledgePrice] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
 
   const update = useAction(
@@ -141,12 +176,70 @@ export function AdminPromotionsScreen() {
     await promotions.reload();
   }
 
+  const convertDays = convertTarget
+    ? (PROMOTION_PACKAGE_DAYS[convertTarget.packageCode] ?? null)
+    : null;
+  const channelProducts = (products.data ?? []).filter(
+    (row) =>
+      row.active &&
+      row.channel === convertChannel &&
+      (convertDays === null ||
+        row.rates.some(
+          (rate) => rate.active && rate.durationDays === convertDays,
+        )),
+  );
+  const convertProduct =
+    channelProducts.find((row) => row.key === convertProductKey) ?? null;
+  const convertRate =
+    convertProduct?.rates.find(
+      (rate) => rate.active && rate.durationDays === convertDays,
+    ) ?? null;
+  const priceChanged = Boolean(
+    convertTarget &&
+    convertRate &&
+    Number(convertRate.priceTzs) !== Number(convertTarget.priceTzs),
+  );
+
+  useEffect(() => {
+    if (!convertTarget) return;
+    const days = PROMOTION_PACKAGE_DAYS[convertTarget.packageCode];
+    const first = (products.data ?? []).find(
+      (row) =>
+        row.active &&
+        row.channel === "CAPTIVE_PORTAL" &&
+        row.rates.some((rate) => rate.active && rate.durationDays === days),
+    );
+    setConvertChannel("CAPTIVE_PORTAL");
+    setConvertProductKey(first?.key ?? "");
+    setAcknowledgePrice(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [convertTarget?.id, products.data]);
+
+  function chooseChannel(next: AdChannel) {
+    setConvertChannel(next);
+    const days = convertTarget
+      ? PROMOTION_PACKAGE_DAYS[convertTarget.packageCode]
+      : undefined;
+    const first = (products.data ?? []).find(
+      (row) =>
+        row.active &&
+        row.channel === next &&
+        row.rates.some((rate) => rate.active && rate.durationDays === days),
+    );
+    setConvertProductKey(first?.key ?? "");
+    setAcknowledgePrice(false);
+  }
+
   async function convert() {
     if (!convertTarget) return;
     setConvertPending(true);
     setConvertError(null);
     try {
-      await api.post(`/admin/promotions/${convertTarget.id}/convert`);
+      await api.post(`/admin/promotions/${convertTarget.id}/convert`, {
+        channel: convertChannel,
+        productKey: convertProductKey || null,
+        acknowledgePriceChange: acknowledgePrice,
+      });
       await afterChange(
         t("admin.promotions.convert.success", {
           business: convertTarget.business,
@@ -184,7 +277,11 @@ export function AdminPromotionsScreen() {
         <Notice tone="success">
           <span className="flex flex-wrap items-center gap-2">
             {flash}
-            <button className="font-bold underline" onClick={() => setFlash(null)} type="button">
+            <button
+              className="font-bold underline"
+              onClick={() => setFlash(null)}
+              type="button"
+            >
               ✕
             </button>
           </span>
@@ -197,11 +294,15 @@ export function AdminPromotionsScreen() {
           const Icon = STATE_ICON[state];
           return (
             <AdvoKpi
-              hint={t(`admin.promotions.kpi.hint.${state}` as "admin.promotions.kpi.hint.NEW")}
+              hint={t(
+                `admin.promotions.kpi.hint.${state}` as "admin.promotions.kpi.hint.NEW",
+              )}
               icon={<Icon />}
               iconTone={KPI_TONE[state]}
               key={state}
-              label={t(`admin.promotions.state.${state}` as "admin.promotions.state.NEW")}
+              label={t(
+                `admin.promotions.state.${state}` as "admin.promotions.state.NEW",
+              )}
               value={counts?.states[state] ?? 0}
             />
           );
@@ -209,7 +310,11 @@ export function AdminPromotionsScreen() {
       </div>
 
       <Card className="gap-4 p-5 shadow-advo-card ring-1 ring-advo-border/70">
-        <SectionHeader icon={<Search />} iconTone="violet" title={t("admin.promotions.search.title")} />
+        <SectionHeader
+          icon={<Search />}
+          iconTone="violet"
+          title={t("admin.promotions.search.title")}
+        />
         <div className="flex flex-wrap items-center gap-2">
           <Input
             aria-label={t("admin.promotions.search.label")}
@@ -219,21 +324,29 @@ export function AdminPromotionsScreen() {
             onChange={(e) => setQuery(e.target.value)}
           />
           <label className="relative">
-            <span className="sr-only">{t("admin.promotions.filter.label")}</span>
+            <span className="sr-only">
+              {t("admin.promotions.filter.label")}
+            </span>
             <select
               aria-label={t("admin.promotions.filter.label")}
               className="appearance-none rounded-xl border border-[var(--advo-border)] bg-white py-2.5 pe-8 ps-3 text-xs font-bold text-advo-text outline-none focus:border-advo-blue"
-              onChange={(event) => setStateFilter(event.target.value as "ALL" | PromotionState)}
+              onChange={(event) =>
+                setStateFilter(event.target.value as "ALL" | PromotionState)
+              }
               value={stateFilter}
             >
               <option value="ALL">{t("admin.promotions.filter.all")}</option>
               {STATES.map((state) => (
                 <option key={state} value={state}>
-                  {t(`admin.promotions.state.${state}` as "admin.promotions.state.NEW")}
+                  {t(
+                    `admin.promotions.state.${state}` as "admin.promotions.state.NEW",
+                  )}
                 </option>
               ))}
             </select>
-            <span className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 text-[9px] text-advo-muted">▾</span>
+            <span className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 text-[9px] text-advo-muted">
+              ▾
+            </span>
           </label>
         </div>
       </Card>
@@ -247,9 +360,13 @@ export function AdminPromotionsScreen() {
                   <Inbox />
                 </SoftIcon>
                 <span className="text-sm font-bold text-advo-text">
-                  {items.length === 0 ? t("admin.promotions.emptyNone") : t("admin.promotions.empty")}
+                  {items.length === 0
+                    ? t("admin.promotions.emptyNone")
+                    : t("admin.promotions.empty")}
                 </span>
-                <span className="max-w-md text-center text-xs text-advo-muted">{t("admin.promotions.emptyHint")}</span>
+                <span className="max-w-md text-center text-xs text-advo-muted">
+                  {t("admin.promotions.emptyHint")}
+                </span>
               </span>
             </Card>
           ) : (
@@ -292,7 +409,10 @@ export function AdminPromotionsScreen() {
           if (!reasonTarget) return;
           const { kind, row } = reasonTarget;
           // Direct call so a failure keeps the dialog open with the error inline.
-          await api.post(`/admin/promotions/${row.id}/state`, { state: kind, reason });
+          await api.post(`/admin/promotions/${row.id}/state`, {
+            state: kind,
+            reason,
+          });
           await afterChange(
             `${t(`admin.promotions.state.${kind}` as "admin.promotions.state.NEW")} — ${row.business}`,
           );
@@ -326,10 +446,82 @@ export function AdminPromotionsScreen() {
                     </p>
                     <p className="text-xs text-advo-muted">
                       {convertTarget.reseller.businessName}
-                      {convertTarget.site ? ` · ${convertTarget.site.name}` : ""}
+                      {convertTarget.site
+                        ? ` · ${convertTarget.site.name}`
+                        : ""}
                     </p>
                   </div>
                 ) : null}
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs font-bold text-advo-text">
+                    {t("admin.promotions.convert.channel")}
+                    <select
+                      className="mt-1 w-full rounded-xl border border-[#DFE5EC] bg-white px-3 py-2 text-sm"
+                      onChange={(e) =>
+                        chooseChannel(e.target.value as AdChannel)
+                      }
+                      value={convertChannel}
+                    >
+                      {AD_CHANNELS.map((option) => (
+                        <option key={option} value={option}>
+                          {t(CHANNEL_KEY[option])}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-xs font-bold text-advo-text">
+                    {t("admin.promotions.convert.product")}
+                    <select
+                      className="mt-1 w-full rounded-xl border border-[#DFE5EC] bg-white px-3 py-2 text-sm"
+                      onChange={(e) => {
+                        setConvertProductKey(e.target.value);
+                        setAcknowledgePrice(false);
+                      }}
+                      value={convertProductKey}
+                    >
+                      <option value="">
+                        {t("admin.promotions.convert.noProduct")}
+                      </option>
+                      {channelProducts.map((product) => (
+                        <option key={product.key} value={product.key}>
+                          {product.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {convertTarget && convertRate ? (
+                  <p className="mt-2 rounded-xl bg-advo-surface-soft px-3 py-2 text-[11px] font-semibold text-advo-text">
+                    {priceChanged
+                      ? t("admin.promotions.convert.priceChanged", {
+                          quoted: formatTzs(convertTarget.priceTzs),
+                          price: formatTzs(convertRate.priceTzs),
+                        })
+                      : t("admin.promotions.convert.priceMatch", {
+                          price: formatTzs(convertRate.priceTzs),
+                        })}
+                  </p>
+                ) : (
+                  <div className="mt-2">
+                    <Notice tone="warning">
+                      {t("admin.promotions.convert.noRate")}
+                    </Notice>
+                  </div>
+                )}
+
+                {priceChanged ? (
+                  <label className="mt-2 flex items-start gap-2 text-[11px] font-semibold text-advo-text">
+                    <input
+                      checked={acknowledgePrice}
+                      className="mt-0.5 size-4 rounded border-advo-border"
+                      onChange={(e) => setAcknowledgePrice(e.target.checked)}
+                      type="checkbox"
+                    />
+                    {t("admin.promotions.convert.acknowledge")}
+                  </label>
+                ) : null}
+
                 <p className="mt-3 text-xs text-advo-muted">
                   {t("admin.promotions.convert.note")}
                 </p>
@@ -347,7 +539,11 @@ export function AdminPromotionsScreen() {
                     {t("admin.plans.dialog.cancel")}
                   </Button>
                   <Button
-                    isDisabled={convertPending}
+                    isDisabled={
+                      convertPending ||
+                      !convertRate ||
+                      (priceChanged && !acknowledgePrice)
+                    }
                     type="button"
                     variant="primary"
                     onPress={() => void convert()}
@@ -388,14 +584,18 @@ function PromotionCard({
     <Card className="gap-4 p-5 shadow-advo-card ring-1 ring-advo-border/70">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-base font-black tracking-tight text-advo-text">{row.business}</h3>
+          <h3 className="truncate text-base font-black tracking-tight text-advo-text">
+            {row.business}
+          </h3>
           <p className="mt-0.5 truncate text-[11px] text-advo-muted">
             <span className="font-bold">{row.reseller.businessName}</span>
             {row.site ? <> · {row.site.name}</> : null}
           </p>
         </div>
         <StatusChip size="md" tone={STATE_TONE[row.state]}>
-          {t(`admin.promotions.state.${row.state}` as "admin.promotions.state.NEW")}
+          {t(
+            `admin.promotions.state.${row.state}` as "admin.promotions.state.NEW",
+          )}
         </StatusChip>
       </div>
 
@@ -420,12 +620,18 @@ function PromotionCard({
         </span>
       </div>
 
-      {row.description ? <p className="text-[11px] text-advo-text">{row.description}</p> : null}
-      {row.offer ? <p className="text-[11px] font-semibold text-advo-muted">{row.offer}</p> : null}
+      {row.description ? (
+        <p className="text-[11px] text-advo-text">{row.description}</p>
+      ) : null}
+      {row.offer ? (
+        <p className="text-[11px] font-semibold text-advo-muted">{row.offer}</p>
+      ) : null}
 
       {row.reason ? (
         <p className="rounded-xl border border-[var(--advo-border)] bg-advo-surface-soft/60 px-3 py-2 text-[11px] text-advo-muted">
-          <span className="font-bold text-advo-text">{t("admin.promotions.reason")}: </span>
+          <span className="font-bold text-advo-text">
+            {t("admin.promotions.reason")}:{" "}
+          </span>
           {row.reason}
           {row.resolvedAt ? ` · ${formatDateTime(row.resolvedAt)}` : ""}
         </p>
@@ -433,24 +639,54 @@ function PromotionCard({
 
       {open ? (
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--advo-border)] pt-3.5">
-          <Button isDisabled={pending} onPress={onConvert} size="sm" type="button" variant="primary">
+          <Button
+            isDisabled={pending}
+            onPress={onConvert}
+            size="sm"
+            type="button"
+            variant="primary"
+          >
             <Rocket className="size-3.5" />
             {t("admin.promotions.action.convert")}
           </Button>
-          <Button isDisabled={pending || row.state === "CONTACTED"} onPress={onContacted} size="sm" type="button" variant="outline">
+          <Button
+            isDisabled={pending || row.state === "CONTACTED"}
+            onPress={onContacted}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
             <Phone className="size-3.5" />
             {t("admin.promotions.action.contacted")}
           </Button>
-          <Button isDisabled={pending} onPress={onComplete} size="sm" type="button" variant="outline">
+          <Button
+            isDisabled={pending}
+            onPress={onComplete}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
             <CheckCircle2 className="size-3.5" />
             {t("admin.promotions.action.completed")}
           </Button>
           <div className="ms-auto flex gap-2">
-            <Button isDisabled={pending} onPress={() => onReason("VOID")} size="sm" type="button" variant="ghost">
+            <Button
+              isDisabled={pending}
+              onPress={() => onReason("VOID")}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
               <Ban className="size-3.5" />
               {t("admin.promotions.action.void")}
             </Button>
-            <Button isDisabled={pending} onPress={() => onReason("REJECTED")} size="sm" type="button" variant="danger-soft">
+            <Button
+              isDisabled={pending}
+              onPress={() => onReason("REJECTED")}
+              size="sm"
+              type="button"
+              variant="danger-soft"
+            >
               <XCircle className="size-3.5" />
               {t("admin.promotions.action.rejected")}
             </Button>

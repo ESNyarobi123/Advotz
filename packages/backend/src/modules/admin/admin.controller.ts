@@ -41,6 +41,7 @@ import {
   planDeleteSchema,
   planMigrationInputSchema,
   platformListingInputSchema,
+  promotionConversionInputSchema,
   publicHotspotInputSchema,
   platformPlanInputSchema,
   platformPlanUpdateSchema,
@@ -836,11 +837,11 @@ export class AdminController {
     });
   }
 
-  /** Turns an accepted guest lead into a draft campaign with its own advertiser. */
+  /** Turns an accepted guest lead into a draft campaign in the chosen channel. */
   @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Post("promotions/:id/convert")
-  convertPromotion(@CurrentUser() a: RequestActor, @Param("id") promotionId: string) {
-    return convertPromotionRequest(a.id, id(promotionId));
+  convertPromotion(@CurrentUser() a: RequestActor, @Param("id") promotionId: string, @Body() body: unknown) {
+    return convertPromotionRequest(a.id, id(promotionId), parse(promotionConversionInputSchema, body));
   }
 
   // ── Controllers & network ──

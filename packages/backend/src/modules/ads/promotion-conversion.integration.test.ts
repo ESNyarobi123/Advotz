@@ -86,6 +86,39 @@ beforeAll(async () => {
       { durationDays: 30, priceTzs: 30_000n, active: true },
     ],
   });
+  for (const product of [
+    {
+      key: "events-feature",
+      name: "Events feature",
+      channel: "EVENTS",
+      priceTzs: 22_000n,
+    },
+    {
+      key: "holidays-feature",
+      name: "Holidays feature",
+      channel: "HOLIDAYS",
+      priceTzs: 20_000n,
+    },
+    {
+      key: "jobs-listing",
+      name: "Jobs listing",
+      channel: "JOBS",
+      priceTzs: 15_000n,
+    },
+  ] as const) {
+    await createAdProduct(adminId, {
+      key: product.key,
+      name: product.name,
+      channel: product.channel,
+      premiumSurchargeBps: 0,
+      partnerDiscountBps: 0,
+      commissionEligible: true,
+      maxInventory: null,
+      active: true,
+      sortOrder: 0,
+      rates: [{ durationDays: 14, priceTzs: product.priceTzs, active: true }],
+    });
+  }
 });
 
 afterAll(async () => {
@@ -155,5 +188,87 @@ describe("promotion request conversion", () => {
     await expect(convertPromotionRequest(adminId, request.id)).rejects.toThrow(
       /rejected or void/,
     );
+  });
+});
+
+describe("multi-channel promotion conversion", () => {
+  it("converts an Events lead into an explore campaign", async () => {
+    const request = await lead({ priceTzs: 22_000n });
+    const result = await convertPromotionRequest(adminId, request.id, {
+      channel: "EVENTS",
+      productKey: null,
+      acknowledgePriceChange: false,
+    });
+
+    expect(result.campaign.placements).toEqual(["ads.explore"]);
+    expect(result.campaign.exploreCategory).toBe("EVENTS");
+    expect(result.campaign.productKey).toBe("events-feature");
+    expect(result.campaign.durationDays).toBe(14);
+    expect(result.campaign.cashDueTzs).toBe("22000");
+  });
+
+  it("auto-selects the Holidays product and requires an acknowledgement for a new price", async () => {
+    const request = await lead({ priceTzs: 18_000n });
+    await expect(
+      convertPromotionRequest(adminId, request.id, {
+        channel: "HOLIDAYS",
+        productKey: null,
+        acknowledgePriceChange: false,
+      }),
+    ).rejects.toThrow(/was quoted 18000 TZS/);
+    expect(
+      (
+        await prisma.promotionRequest.findUniqueOrThrow({
+          where: { id: request.id },
+        })
+      ).state,
+    ).toBe("NEW");
+
+    const result = await convertPromotionRequest(adminId, request.id, {
+      channel: "HOLIDAYS",
+      productKey: null,
+      acknowledgePriceChange: true,
+    });
+    expect(result.campaign.exploreCategory).toBe("HOLIDAYS");
+    expect(result.campaign.productKey).toBe("holidays-feature");
+    expect(result.campaign.cashDueTzs).toBe("20000");
+
+    const stored = await prisma.promotionRequest.findUniqueOrThrow({
+      where: { id: request.id },
+    });
+    expect(stored.state).toBe("COMPLETED");
+  });
+
+  it("refuses a product that belongs to another channel", async () => {
+    const request = await lead({ priceTzs: 15_000n });
+    await expect(
+      convertPromotionRequest(adminId, request.id, {
+        channel: "JOBS",
+        productKey: "events-feature",
+        acknowledgePriceChange: true,
+      }),
+    ).rejects.toThrow(/belongs to EVENTS, not JOBS/);
+  });
+
+  it("refuses a product that does not sell the lead's duration", async () => {
+    const request = await lead({ packageCode: "1W", priceTzs: 8_000n });
+    await expect(
+      convertPromotionRequest(adminId, request.id, {
+        channel: "JOBS",
+        productKey: "jobs-listing",
+        acknowledgePriceChange: true,
+      }),
+    ).rejects.toThrow(/does not sell a 7-day placement/);
+  });
+
+  it("refuses a channel with no active product", async () => {
+    const request = await lead({ packageCode: "1W", priceTzs: 8_000n });
+    await expect(
+      convertPromotionRequest(adminId, request.id, {
+        channel: "PROMOTIONS",
+        productKey: null,
+        acknowledgePriceChange: true,
+      }),
+    ).rejects.toThrow(/No active PROMOTIONS advertising product/);
   });
 });

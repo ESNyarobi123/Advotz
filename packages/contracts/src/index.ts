@@ -15,6 +15,7 @@ export * from "./advertiser.js";
 export * from "./ad-partner.js";
 export * from "./ad-revenue.js";
 export * from "./admin-permissions.js";
+export * from "./promotion-conversion.js";
 export * from "./banner-slots.js";
 export * from "./explore-placement.js";
 export * from "./ad-events.js";
@@ -291,9 +292,7 @@ export const registerAdvertiserSchema = z.object({
   /** Same OTP ticket as the reseller and agent forms. */
   verificationToken: z.string().min(16).max(256).optional(),
 });
-export type RegisterAdvertiserInput = z.infer<
-  typeof registerAdvertiserSchema
->;
+export type RegisterAdvertiserInput = z.infer<typeof registerAdvertiserSchema>;
 
 /**
  * Finishing a sign-up that started at Google.
@@ -328,7 +327,9 @@ export const completeGoogleSignupSchema = z
       });
     }
   });
-export type CompleteGoogleSignupInput = z.infer<typeof completeGoogleSignupSchema>;
+export type CompleteGoogleSignupInput = z.infer<
+  typeof completeGoogleSignupSchema
+>;
 
 /**
  * Marks a session as an Admin acting as another user.
@@ -667,6 +668,17 @@ export const PROMOTION_PACKAGES = [
 ] as const;
 
 export type PromotionPackage = (typeof PROMOTION_PACKAGES)[number];
+/** Days sold by each promotion package; shared by conversion and the admin form. */
+export const PROMOTION_PACKAGE_DAYS: Record<string, number> = {
+  "1W": 7,
+  "2W": 14,
+  "3W": 21,
+  "4W": 30,
+  "1Q": 90,
+  "2Q": 180,
+  "3Q": 270,
+  "4Q": 365,
+};
 
 export const promotionRequestInputSchema = z.object({
   packageCode: z.string().trim().min(1).max(4),
@@ -690,12 +702,22 @@ export type PromotionRequestInput = z.infer<typeof promotionRequestInputSchema>;
  * is required to close a lead into `REJECTED` or `VOID` so the Admin overview
  * can show *why* something did not convert.
  */
-export const PROMOTION_REQUEST_STATES = ["NEW", "CONTACTED", "COMPLETED", "REJECTED", "VOID"] as const;
+export const PROMOTION_REQUEST_STATES = [
+  "NEW",
+  "CONTACTED",
+  "COMPLETED",
+  "REJECTED",
+  "VOID",
+] as const;
 export type PromotionRequestState = (typeof PROMOTION_REQUEST_STATES)[number];
 export const promotionRequestStateSchema = z.enum(PROMOTION_REQUEST_STATES);
 
 /** States that resolve a lead; anything else is still open. */
-export const PROMOTION_TERMINAL_STATES = ["COMPLETED", "REJECTED", "VOID"] as const;
+export const PROMOTION_TERMINAL_STATES = [
+  "COMPLETED",
+  "REJECTED",
+  "VOID",
+] as const;
 
 export const promotionRequestStateInputSchema = z
   .object({
@@ -712,7 +734,9 @@ export const promotionRequestStateInputSchema = z
     },
   );
 
-export type PromotionRequestStateInput = z.infer<typeof promotionRequestStateInputSchema>;
+export type PromotionRequestStateInput = z.infer<
+  typeof promotionRequestStateInputSchema
+>;
 
 /**
  * Guest Explore feed. Jobs and opportunities are a recruitment feed; local
@@ -1171,7 +1195,8 @@ export const mailPurposeSenderSchema = z.object({
 });
 export type MailPurposeSenderInput = z.infer<typeof mailPurposeSenderSchema>;
 
-export const mailSettingsInputSchema = z.object({  provider: z.enum(MAIL_PROVIDERS),
+export const mailSettingsInputSchema = z.object({
+  provider: z.enum(MAIL_PROVIDERS),
   fromName: z.string().trim().min(1).max(80),
   fromEmail: z.string().trim().email(),
   replyTo: z

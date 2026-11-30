@@ -1,20 +1,20 @@
-import { PROMOTION_PACKAGES, type PromotionConversion } from "@advo/contracts";
+import {
+  PROMOTION_PACKAGE_DAYS,
+  PROMOTION_PACKAGES,
+  type AdExploreCategory,
+  type PromotionConversion,
+  type PromotionConversionInput,
+} from "@advo/contracts";
 import { prisma } from "@advo/db";
 import { badRequest, conflict, notFound } from "../../common/errors.js";
 import { audit } from "../../common/events.js";
 import { createCampaign } from "../subscriptions/campaigns.service.js";
 import { createAdvertiser } from "./advertisers.service.js";
 
-/** The durations the guest lead form sells, in days. */
-const PACKAGE_DAYS: Record<string, number> = {
-  "1W": 7,
-  "2W": 14,
-  "3W": 21,
-  "4W": 30,
-  "1Q": 90,
-  "2Q": 180,
-  "3Q": 270,
-  "4Q": 365,
+const DEFAULT_CONVERSION: PromotionConversionInput = {
+  channel: "CAPTIVE_PORTAL",
+  productKey: null,
+  acknowledgePriceChange: false,
 };
 
 /**
@@ -27,6 +27,7 @@ const PACKAGE_DAYS: Record<string, number> = {
 export async function convertPromotionRequest(
   adminUserId: string,
   requestId: string,
+  input: PromotionConversionInput = DEFAULT_CONVERSION,
 ): Promise<PromotionConversion> {
   const request = await prisma.promotionRequest.findUnique({
     where: { id: requestId },
@@ -43,29 +44,44 @@ export async function convertPromotionRequest(
   const pkg = PROMOTION_PACKAGES.find(
     (entry) => entry.code === request.packageCode,
   );
-  const durationDays = PACKAGE_DAYS[request.packageCode];
+  const durationDays = PROMOTION_PACKAGE_DAYS[request.packageCode];
   if (!pkg || !durationDays) {
     badRequest(`Unknown promotion package "${request.packageCode}"`);
   }
 
-  const product = await prisma.adProduct.findUnique({
-    where: { key: "captive-banner" },
-    include: { rates: { where: { durationDays, active: true } } },
-  });
-  if (!product) {
+  const product = input.productKey
+    ? await prisma.adProduct.findUnique({
+        where: { key: input.productKey },
+        include: { rates: { where: { durationDays, active: true } } },
+      })
+    : await prisma.adProduct.findFirst({
+        where: {
+          channel: input.channel,
+          active: true,
+          rates: { some: { durationDays, active: true } },
+        },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        include: { rates: { where: { durationDays, active: true } } },
+      });
+  if (!product || !product.active) {
     badRequest(
-      "The Captive Portal banner product is missing from the price catalogue",
+      `No active ${input.channel} advertising product is available for this lead`,
+    );
+  }
+  if (product.channel !== input.channel) {
+    badRequest(
+      `"${product.name}" belongs to ${product.channel}, not ${input.channel}`,
     );
   }
   const rate = product.rates[0];
   if (!rate) {
     badRequest(
-      `The catalogue does not sell a ${durationDays}-day banner; add that duration in Ads pricing`,
+      `"${product.name}" does not sell a ${durationDays}-day placement; add that duration in Ads pricing`,
     );
   }
-  if (rate.priceTzs !== request.priceTzs) {
+  if (rate.priceTzs !== request.priceTzs && !input.acknowledgePriceChange) {
     badRequest(
-      `The lead was quoted ${request.priceTzs} TZS but the catalogue sells ${durationDays} days for ${rate.priceTzs} TZS — update the lead or the catalogue before converting`,
+      `The lead was quoted ${request.priceTzs} TZS but "${product.name}" sells ${durationDays} days for ${rate.priceTzs} TZS. Confirm the new price with the guest, then acknowledge the price change.`,
     );
   }
 
@@ -91,10 +107,11 @@ export async function convertPromotionRequest(
 
   const now = new Date();
   const endsAt = new Date(now.getTime() + durationDays * 86_400_000);
+  const explore = input.channel !== "CAPTIVE_PORTAL";
   const campaign = await createCampaign(adminUserId, {
     name: `${request.business} — ${request.durationLabel}`,
     status: "DRAFT",
-    placements: ["ads.banner"],
+    placements: explore ? ["ads.explore"] : ["ads.banner"],
     creative: {
       business: request.business,
       title: request.offer.trim() || request.description.trim().slice(0, 120),
@@ -106,10 +123,10 @@ export async function convertPromotionRequest(
     targeting: { resellerIds: [], siteIds: [request.siteId] },
     startsAt: now,
     endsAt,
-    exploreCategory: null,
+    exploreCategory: explore ? (input.channel as AdExploreCategory) : null,
     commercial: {
       advertiserId: advertiser.id,
-      productKey: "captive-banner",
+      productKey: product.key,
       durationDays,
       premium: false,
       partnerResellerId: null,
@@ -139,7 +156,11 @@ export async function convertPromotionRequest(
         campaignId: campaign.id,
         advertiserId: advertiser.id,
         packageCode: request.packageCode,
-        amountTzs: request.priceTzs.toString(),
+        channel: input.channel,
+        productKey: product.key,
+        quotedTzs: request.priceTzs.toString(),
+        catalogueTzs: rate.priceTzs.toString(),
+        priceAcknowledged: input.acknowledgePriceChange,
       },
     });
   });

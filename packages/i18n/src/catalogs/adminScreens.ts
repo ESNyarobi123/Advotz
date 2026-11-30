@@ -804,7 +804,8 @@ export const adminScreensEn = {
   "admin.promotions.kpi.hint.VOID": "Invalid or cancelled",
   "admin.promotions.search.title": "Find a request",
   "admin.promotions.search.label": "Search requests",
-  "admin.promotions.search.placeholder": "Search business, contact, location or offer",
+  "admin.promotions.search.placeholder":
+    "Search business, contact, location or offer",
   "admin.promotions.filter.label": "Filter by status",
   "admin.promotions.filter.all": "All statuses",
   "admin.promotions.emptyNone": "No promotion requests yet.",
@@ -820,7 +821,18 @@ export const adminScreensEn = {
   "admin.promotions.action.void": "Void",
   "admin.promotions.convert.title": "Convert “{business}” to a campaign",
   "admin.promotions.convert.description":
-    "This creates the advertiser (or reuses the one with the same phone) and a draft banner campaign at the quoted price.",
+    "This creates the advertiser (or reuses the one with the same phone) and a draft campaign for the channel you choose.",
+  "admin.promotions.convert.channel": "Channel",
+  "admin.promotions.convert.product": "Product",
+  "admin.promotions.convert.noProduct": "No product sells this duration",
+  "admin.promotions.convert.priceMatch":
+    "Catalogue price {price} matches what the guest was quoted.",
+  "admin.promotions.convert.priceChanged":
+    "The guest was quoted {quoted}; this product sells for {price}.",
+  "admin.promotions.convert.acknowledge":
+    "I confirmed the new price with the guest.",
+  "admin.promotions.convert.noRate":
+    "No active product in this channel sells the lead’s duration. Add the rate in Ads pricing or choose another channel.",
   "admin.promotions.convert.note":
     "The campaign starts as a draft. Record its payment, then activate it; nothing is charged here.",
   "admin.promotions.convert.confirm": "Create draft campaign",
@@ -829,7 +841,8 @@ export const adminScreensEn = {
   "admin.promotions.dialog.rejectTitle": "Reject “{name}”",
   "admin.promotions.dialog.voidTitle": "Void “{name}”",
   "admin.promotions.dialog.reason": "Reason",
-  "admin.promotions.dialog.reasonPlaceholder": "Why is this request being closed?",
+  "admin.promotions.dialog.reasonPlaceholder":
+    "Why is this request being closed?",
   "admin.promotions.dialog.reasonHint":
     "The reason is recorded so the overview shows why this lead did not convert.",
 
@@ -1243,8 +1256,7 @@ export const adminScreensEn = {
   "admin.adsPricing.discount.form.submitCreate": "Create discount",
   "admin.adsPricing.discount.form.submitEdit": "Save changes",
   "admin.adsPricing.discount.form.cancel": "Cancel",
-  "admin.adsPricing.discount.form.successCreate":
-    "Discount “{name}” created.",
+  "admin.adsPricing.discount.form.successCreate": "Discount “{name}” created.",
   "admin.adsPricing.discount.form.successEdit": "Discount “{name}” saved.",
   "admin.adsPricing.calculator.title": "Price calculator",
   "admin.adsPricing.calculator.description":
@@ -1384,8 +1396,7 @@ export const adminScreensEn = {
     "Request sent. Ask the advertiser to approve the prompt on their phone.",
   "admin.campaigns.payment.mobile.attempt": "Latest request",
   "admin.campaigns.payment.mobile.check": "Check status",
-  "admin.campaigns.payment.mobile.confirmed":
-    "Payment confirmed for “{name}”.",
+  "admin.campaigns.payment.mobile.confirmed": "Payment confirmed for “{name}”.",
   "admin.campaigns.payment.mobile.errorPhone":
     "Enter a phone number like +255712345678.",
   "admin.campaigns.payment.mobile.errorName":
@@ -1425,8 +1436,7 @@ export const adminScreensEn = {
     "Choose a campaign and both dates.",
   "admin.bannerInventory.form.cancel": "Cancel",
   "admin.bannerInventory.form.submit": "Reserve position",
-  "admin.bannerInventory.form.success":
-    "Banner {position} reserved at {site}.",
+  "admin.bannerInventory.form.success": "Banner {position} reserved at {site}.",
   "admin.bannerInventory.state.RESERVED": "Reserved",
   "admin.bannerInventory.state.ACTIVE": "Active",
   "admin.bannerInventory.state.RELEASED": "Released",
@@ -1440,9 +1450,9 @@ export const adminScreensEn = {
   "admin.explorePlacement.featuredSlots": "Featured slots at the top",
   "admin.explorePlacement.featuredHint":
     "0–5 positions reserved for paid campaigns.",
-  "admin.explorePlacement.sponsoredEvery": "One paid insert after every N listings",
-  "admin.explorePlacement.everyHint":
-    "1–10 organic rows between paid inserts.",
+  "admin.explorePlacement.sponsoredEvery":
+    "One paid insert after every N listings",
+  "admin.explorePlacement.everyHint": "1–10 organic rows between paid inserts.",
   "admin.explorePlacement.preview":
     "With these settings the first {slots} paid campaigns sit at the top, and the next one appears after every {every} organic listings.",
   "admin.explorePlacement.save": "Save placement",
@@ -3663,7 +3673,8 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.overview.attention.dead": "Matukio yaliyoshindikana",
   "admin.overview.attention.deadHint": "Yamezidi majaribio",
   "admin.overview.attention.promotions": "Maombi ya matangazo",
-  "admin.overview.attention.promotionsHint": "Maombi mapya ya matangazo ya wateja",
+  "admin.overview.attention.promotionsHint":
+    "Maombi mapya ya matangazo ya wateja",
 
   "admin.overview.revenue.title": "Mwenendo wa Mapato",
   "admin.overview.revenue.description":
@@ -4427,7 +4438,8 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.promotions.kpi.hint.VOID": "Batili au imeghairiwa",
   "admin.promotions.search.title": "Tafuta ombi",
   "admin.promotions.search.label": "Tafuta maombi",
-  "admin.promotions.search.placeholder": "Tafuta biashara, mawasiliano, eneo au ofa",
+  "admin.promotions.search.placeholder":
+    "Tafuta biashara, mawasiliano, eneo au ofa",
   "admin.promotions.filter.label": "Chuja kwa hali",
   "admin.promotions.filter.all": "Hali zote",
   "admin.promotions.emptyNone": "Hakuna maombi ya matangazo bado.",
@@ -4443,7 +4455,17 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.promotions.action.void": "Batilisha",
   "admin.promotions.convert.title": "Geuza “{business}” kuwa kampeni",
   "admin.promotions.convert.description":
-    "Hii inaunda mtangazaji (au inatumia aliyepo kwa simu hiyo) na rasimu ya kampeni ya bango kwa bei iliyonukuliwa.",
+    "Hii inaunda mtangazaji (au inatumia aliyepo kwa simu hiyo) na rasimu ya kampeni kwa kituo unachochagua.",
+  "admin.promotions.convert.channel": "Kituo",
+  "admin.promotions.convert.product": "Bidhaa",
+  "admin.promotions.convert.noProduct": "Hakuna bidhaa inayouza muda huu",
+  "admin.promotions.convert.priceMatch":
+    "Bei ya katalogi {price} inalingana na aliyonukuliwa mgeni.",
+  "admin.promotions.convert.priceChanged":
+    "Mgeni alinukuliwa {quoted}; bidhaa hii inauzwa {price}.",
+  "admin.promotions.convert.acknowledge": "Nimethibitisha bei mpya na mgeni.",
+  "admin.promotions.convert.noRate":
+    "Hakuna bidhaa hai kwenye kituo hiki inayouza muda wa lead. Ongeza bei kwenye Ads pricing au chagua kituo kingine.",
   "admin.promotions.convert.note":
     "Kampeni huanza kama rasimu. Rekodi malipo yake, kisha uianzishe; hakuna kinachotozwa hapa.",
   "admin.promotions.convert.confirm": "Unda rasimu ya kampeni",
@@ -4781,7 +4803,8 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.adsPricing.product.form.name": "Jina",
   "admin.adsPricing.product.form.channel": "Njia",
   "admin.adsPricing.product.form.partnerDiscount": "Punguzo la mshirika %",
-  "admin.adsPricing.product.form.premiumSurcharge": "Ongezeko la nafasi maalum %",
+  "admin.adsPricing.product.form.premiumSurcharge":
+    "Ongezeko la nafasi maalum %",
   "admin.adsPricing.product.form.percentHint": "Asilimia ya bei ya kawaida.",
   "admin.adsPricing.product.form.maxInventory": "Kiwango cha juu cha nafasi",
   "admin.adsPricing.product.form.inventoryHint":
@@ -4868,7 +4891,8 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.adsPricing.discount.form.submitEdit": "Hifadhi mabadiliko",
   "admin.adsPricing.discount.form.cancel": "Ghairi",
   "admin.adsPricing.discount.form.successCreate": "Punguzo “{name}” limeundwa.",
-  "admin.adsPricing.discount.form.successEdit": "Punguzo “{name}” limehifadhiwa.",
+  "admin.adsPricing.discount.form.successEdit":
+    "Punguzo “{name}” limehifadhiwa.",
   "admin.adsPricing.calculator.title": "Kikokotoo cha bei",
   "admin.adsPricing.calculator.description":
     "Ona kile mtangazaji atakayolipa. Server hukokotoa na kurudisha mchanganuo.",
@@ -4926,8 +4950,7 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.advertisers.delete.reasonLabel": "Sababu",
   "admin.advertisers.delete.reasonPlaceholder":
     "Kwa nini mtangazaji huyu anafutwa",
-  "admin.advertisers.delete.tooShort":
-    "Toa sababu ya angalau herufi 3.",
+  "admin.advertisers.delete.tooShort": "Toa sababu ya angalau herufi 3.",
   "admin.advertisers.delete.success": "“{name}” imefutwa.",
   "admin.advertisers.form.titleCreate": "Mtangazaji mpya",
   "admin.advertisers.form.titleEdit": "Badilisha {name}",
@@ -5057,13 +5080,15 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.explorePlacement.title": "Mpangilio wa Explore",
   "admin.explorePlacement.description":
     "Amua wapi kampeni za kulipia zinakaa kati ya matukio, likizo na kazi za asili.",
-  "admin.explorePlacement.enabled": "Changanya kampeni za kulipia kwenye Explore",
+  "admin.explorePlacement.enabled":
+    "Changanya kampeni za kulipia kwenye Explore",
   "admin.explorePlacement.enabledHint":
     "Ikiwa imezimwa, listings za asili pekee huonekana; kampeni za kulipia zinaendelea kwenye bango.",
   "admin.explorePlacement.featuredSlots": "Nafasi maalum juu",
   "admin.explorePlacement.featuredHint":
     "Nafasi 0–5 zilizotengwa kwa kampeni za kulipia.",
-  "admin.explorePlacement.sponsoredEvery": "Tangazo moja baada ya kila listings N",
+  "admin.explorePlacement.sponsoredEvery":
+    "Tangazo moja baada ya kila listings N",
   "admin.explorePlacement.everyHint":
     "Mistari 1–10 ya asili kati ya matangazo.",
   "admin.explorePlacement.preview":
@@ -5082,8 +5107,7 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.adsPerformance.uniqueViewers": "Watazamaji wa kipekee",
   "admin.adsPerformance.clicks": "Mibofyo",
   "admin.adsPerformance.ctr": "Kiwango cha mibofyo",
-  "admin.adsPerformance.hintPeriod":
-    "Uwasilishaji wa siku {days} zilizopita.",
+  "admin.adsPerformance.hintPeriod": "Uwasilishaji wa siku {days} zilizopita.",
   "admin.adsPerformance.uniqueHint":
     "Mtazamo mmoja kwa mtu, kwa kampeni, kwa siku.",
   "admin.adsPerformance.trendTitle": "Uwasilishaji wa kila siku",
@@ -5119,8 +5143,7 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.partnerCommissions.reversedHint":
     "Imerudishwa baada ya mtangazaji kurejeshewa fedha.",
   "admin.partnerCommissions.partners": "Washirika",
-  "admin.partnerCommissions.partnersHint":
-    "Washirika waliopata kamisheni.",
+  "admin.partnerCommissions.partnersHint": "Washirika waliopata kamisheni.",
   "admin.partnerCommissions.policiesTitle": "Kanuni za kamisheni",
   "admin.partnerCommissions.noPolicies":
     "Hakuna kanuni bado. Bila kanuni, rufaa ya mshirika haipati kamisheni.",
@@ -5198,8 +5221,7 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.adsRevenue.recognized": "Mapato yaliyotambuliwa",
   "admin.adsRevenue.recognizedHint": "Kampeni zilizoanza kuonekana.",
   "admin.adsRevenue.deferred": "Yanasubiri",
-  "admin.adsRevenue.deferredHint":
-    "Yamelipwa, yanasubiri kuwezeshwa.",
+  "admin.adsRevenue.deferredHint": "Yamelipwa, yanasubiri kuwezeshwa.",
   "admin.adsRevenue.net": "Mapato halisi",
   "admin.adsRevenue.netHint": "Baada ya kamisheni ya washirika {commission}.",
   "admin.adsRevenue.partnerChip": "Kamisheni ya washirika {amount}",
