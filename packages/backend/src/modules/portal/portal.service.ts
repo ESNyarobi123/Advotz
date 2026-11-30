@@ -533,6 +533,11 @@ export async function portalExplore(slug: string) {
         sponsoredExploreItems(audience, "JOBS").catch(() => []),
       ])
     : [[], [], []];
+  // Promotions are their own paid surface, not a mix into organic listings, so
+  // they do not depend on the Explore placement toggle.
+  const promotionItems = exploreVisible
+    ? await sponsoredExploreItems(audience, "PROMOTIONS").catch(() => [])
+    : [];
   const sponsoredListing = (
     item: SponsoredExploreItem,
     kind: string,
@@ -580,6 +585,11 @@ export async function portalExplore(slug: string) {
     holidays: exploreVisible
       ? place(ofKind("HOLIDAY"), sponsored[1] ?? [], "HOLIDAY")
       : [],
+    // Promotions have no organic source in the listing catalogue; this surface
+    // exists to show the paid Promotions & Offers campaigns.
+    promotions: exploreVisible
+      ? promotionItems.map((item) => sponsoredListing(item, "PROMOTION"))
+      : [],
     promotionPackages: promoteVisible ? PROMOTION_PACKAGES : [],
     visibility: {
       explore: exploreVisible,
@@ -603,6 +613,8 @@ type PortalExplorePayload = {
   opportunities: ExploreListing[];
   events: ExploreListing[];
   holidays: ExploreListing[];
+  /** Paid Promotions & Offers campaigns only; empty when none are sold. */
+  promotions: ExploreListing[];
   promotionPackages: readonly unknown[];
   visibility: { explore: boolean; jobs: boolean; promote: boolean };
 };

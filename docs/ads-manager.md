@@ -351,11 +351,29 @@ period is a later refinement.
   pricing, creative fields, and a hotspot picker; creating it offers immediate
   submission for review.
 
+## Implemented: Promotions & Offers surface (Phase Two, slice 14)
+
+- The Promotions channel had no portal surface: paid `PROMOTIONS` campaigns were
+  categorized but never shown to a guest. The Explore feed now carries a
+  `promotions` list built from active, eligible `ads.explore` campaigns in that
+  category.
+- Promotions are their own paid surface rather than a mix into organic listings,
+  so they do not depend on the "Mix paid campaigns into Explore" toggle. The
+  list is empty — and its tile hidden — when nothing is sold.
+- The connected page shows a **Promotions & Offers** tile with the live count
+  when the plan allows Explore. Its modal renders the creative, business,
+  sponsored mark and the website/phone actions, and reports impressions and
+  clicks through the same delivery-event endpoint as banner and Explore rows.
+- Campaign rotation is the existing deterministic hourly order from
+  `sponsoredExploreItems`, so competing promotions share the top of the list
+  fairly without a counter.
+
 ## Next slices (in order)
 
-1. **Promotions feed mixing** — paid Promotions campaigns already enter the
-   Explore feed; the remaining gap is the Promotions channel's own surface.
-2. **Roles and permissions matrix** — add advertiser-scoped support and
+1. **Roles and permissions matrix** — add advertiser-scoped support and
    per-role limits on what each dashboard may change.
-3. **Advertiser creative uploads** — bookings use text and links today; an
+2. **Advertiser creative uploads** — bookings use text and links today; an
    advertiser-owned image upload would complete the creative surface.
+3. **Promotion lead conversion for Events/Holidays/Jobs** — conversion today
+   creates banner campaigns from guest leads; the other channels can reuse the
+   same path.

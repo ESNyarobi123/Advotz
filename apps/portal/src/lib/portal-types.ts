@@ -34,7 +34,12 @@ export type PortalPackage = {
   cardStyle: PortalCardStyle;
 };
 
-export type PortalListingKind = "JOB" | "OPPORTUNITY" | "LOCAL_EVENT" | "HOLIDAY";
+export type PortalListingKind =
+  | "JOB"
+  | "OPPORTUNITY"
+  | "LOCAL_EVENT"
+  | "HOLIDAY"
+  | "PROMOTION";
 
 export type PortalListing = {
   id: string;
@@ -126,6 +131,8 @@ export type PortalExplore = {
   opportunities: PortalListing[];
   events: PortalListing[];
   holidays: PortalListing[];
+  /** Paid Promotions & Offers campaigns; empty when none are sold. */
+  promotions: PortalListing[];
   promotionPackages: PromotionPackage[];
   /** Which surfaces the site's plan shows; a hidden surface returns empty. */
   visibility: { explore: boolean; jobs: boolean; promote: boolean };

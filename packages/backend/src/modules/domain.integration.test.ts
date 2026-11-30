@@ -49,6 +49,10 @@ import {
   createPolicy,
   evaluateSubscriptionCommission,
 } from "./commissions/commissions.service.js";
+import {
+  createCampaign,
+  setCampaignStatus,
+} from "./subscriptions/campaigns.service.js";
 import { setSetting, SettingKey } from "./settings/settings.service.js";
 import {
   activateGrant,
@@ -589,6 +593,42 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
       jobs: true,
       promote: true,
     });
+  });
+
+  it("shows paid Promotions campaigns on their own feed", async () => {
+    const campaign = await createCampaign(adminId, {
+      name: "Coffee offer",
+      status: "ACTIVE",
+      placements: ["ads.explore"],
+      creative: {
+        business: "Kimara Cafe",
+        title: "20% off breakfast",
+        description: "Before 10am",
+        cta: "See offer",
+        theme: "cafe",
+      },
+      targeting: { resellerIds: [], siteIds: [] },
+      startsAt: null,
+      endsAt: null,
+      exploreCategory: "PROMOTIONS",
+      commercial: null,
+    } as never);
+
+    const feed = await portalExplore(slugA);
+    const promo = feed.promotions.find(
+      (row) => row.id === `sponsored:${campaign.id}`,
+    );
+    expect(promo).toMatchObject({
+      kind: "PROMOTION",
+      title: "20% off breakfast",
+      sponsored: true,
+    });
+
+    await setCampaignStatus(adminId, campaign.id, "PAUSED", "test pause");
+    const paused = await portalExplore(slugA);
+    expect(
+      paused.promotions.some((row) => row.id === `sponsored:${campaign.id}`),
+    ).toBe(false);
   });
 
   it("accepts a banner-promotion request from a guest and lists it for the reseller", async () => {

@@ -7,6 +7,7 @@ import { JobsModal } from "@/components/JobsModal";
 import { ExploreListingsModal } from "@/components/ExploreListingsModal";
 import { PortalModal } from "@/components/PortalModal";
 import { PromotionModal } from "@/components/PromotionModal";
+import { PromotionsModal } from "@/components/PromotionsModal";
 import { SupportModal } from "@/components/SupportModal";
 import { usePortalPreviewAppearance } from "@/lib/portal-preview";
 import { remainingText, useLocale } from "@/lib/portal";
@@ -109,9 +110,11 @@ export function ConnectedStage({
 
   const jobs = effectiveListings.filter((l) => l.kind === "JOB" || l.kind === "OPPORTUNITY");
   const events = effectiveListings.filter((l) => l.kind === "LOCAL_EVENT" || l.kind === "HOLIDAY");
+  const promotions = feed?.promotions ?? [];
 
   const [jobsOpen, setJobsOpen] = useState(false);
   const [exploreListing, setExploreListing] = useState<"LOCAL_EVENT" | "HOLIDAY" | null>(null);
+  const [promotionsOpen, setPromotionsOpen] = useState(false);
   const [promoOpen, setPromoOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [explored, setExplored] = useState<PortalBusiness | null>(null);
@@ -317,6 +320,18 @@ export function ConnectedStage({
                 onPress={() => openWith(() => setExploreListing("HOLIDAY"))}
               />
             ) : null}
+            {exploreVisible && promotions.length > 0 ? (
+              <ExploreTile
+                badge={countLabel(
+                  promotions.length,
+                  t("portal.tileOffers"),
+                  t("portal.tileOffersPlural"),
+                )}
+                icon="🏷️"
+                label={t("portal.promotionsOffers")}
+                onPress={() => openWith(() => setPromotionsOpen(true))}
+              />
+            ) : null}
             {promoVisible ? (
               <ExploreTile
                 badge={t("portal.tileAdvertise")}
@@ -365,6 +380,14 @@ export function ConnectedStage({
         listings={events}
         onClose={() => setExploreListing(null)}
         open={exploreListing !== null}
+        refreshing={refreshing}
+        siteSlug={slug}
+        theme={theme}
+      />
+      <PromotionsModal
+        onClose={() => setPromotionsOpen(false)}
+        open={promotionsOpen}
+        promotions={promotions}
         refreshing={refreshing}
         siteSlug={slug}
         theme={theme}
