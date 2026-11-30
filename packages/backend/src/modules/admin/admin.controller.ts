@@ -9,6 +9,7 @@ import {
   adPartnerPolicyInputSchema,
   adPartnerPolicyUpdateSchema,
   adRevenueQuerySchema,
+  adminPermissionUpdateSchema,
   adDiscountInputSchema,
   adMobilePaymentInputSchema,
   explorePlacementSettingsSchema,
@@ -69,7 +70,7 @@ import {
 import { z } from "zod";
 import { adCampaignInputSchema, adCampaignStatusSchema, promotionRequestStateInputSchema } from "@advo/contracts";
 import { badRequest, notFound } from "../../common/errors.js";
-import { CurrentUser, Roles, RolesGuard, SessionAuthGuard, type RequestActor } from "../../common/guards/session.guard.js";
+import { RequireAdminPermission, AdminPermissionGuard, CurrentUser, Roles, RolesGuard, SessionAuthGuard, type RequestActor } from "../../common/guards/session.guard.js";
 import { IMPERSONATION_COOKIE } from "../../common/guards/session.guard.js";
 import { enumQuery, headerString, parse, type HttpReply, type HttpRequest } from "../../common/http.js";
 import { revalidatePublicPlans } from "../../common/revalidate.js";
@@ -195,6 +196,7 @@ import { listAllTickets, replyToTicket, setTicketState } from "../support/suppor
 import { listWithdrawalsForAdmin, reviewWithdrawal as reviewWithdrawalRequest, withdrawalDetail, withdrawalsSummary as summaryWithdrawals } from "../withdrawals/withdrawals.service.js";
 import { reconcileWithdrawal as reconcilePayout } from "../withdrawals/payouts.service.js";
 import { createReseller, deleteReseller, setAgentStatus, setResellerStatus, startAgentImpersonation, startImpersonation, updateResellerProfile, updateResellerSubscription } from "./admin.service.js";
+import { listAdminStaff, updateAdminPermissions } from "./staff.service.js";
 import { correctAttribution } from "./admin.service.js";
 
 const id = (v: string) => parse(uuidSchema, v);
@@ -234,12 +236,33 @@ const pageSize = (value: string | undefined) => {
 };
 
 @Controller("admin")
-@UseGuards(SessionAuthGuard, RolesGuard)
+@UseGuards(SessionAuthGuard, RolesGuard, AdminPermissionGuard)
 @Roles(UserRole.ADMIN)
 export class AdminController {
   @Get("overview")
   overview() {
     return adminOverview();
+  }
+
+  // ── Staff permissions ──
+  @Get("staff-permissions")
+  @RequireAdminPermission("STAFF_MANAGE")
+  staffPermissions() {
+    return listAdminStaff();
+  }
+
+  @Put("staff-permissions/:userId")
+  @RequireAdminPermission("STAFF_MANAGE")
+  updateStaffPermissions(
+    @CurrentUser() a: RequestActor,
+    @Param("userId") userId: string,
+    @Body() body: unknown,
+  ) {
+    return updateAdminPermissions(
+      a.id,
+      id(userId),
+      parse(adminPermissionUpdateSchema, body).permissions,
+    );
   }
 
   // ── Accounts ──
@@ -451,95 +474,113 @@ export class AdminController {
   }
 
   // ── Ads pricing ──
+  @RequireAdminPermission("ADS_MANAGE_PRICING")
   @Get("ad-products")
   adProducts() {
     return listAdProducts();
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PRICING")
   @Post("ad-products")
   async createAdProduct(@CurrentUser() a: RequestActor, @Body() body: unknown) {
     return createAdProduct(a.id, parse(adProductInputSchema, body));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PRICING")
   @Put("ad-products/:id")
   async updateAdProduct(@CurrentUser() a: RequestActor, @Param("id") productId: string, @Body() body: unknown) {
     return updateAdProduct(a.id, id(productId), parse(adProductUpdateSchema, body));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PRICING")
   @Delete("ad-products/:id")
   async deleteAdProduct(@CurrentUser() a: RequestActor, @Param("id") productId: string, @Body() body: unknown) {
     return deleteAdProduct(a.id, id(productId), parse(reasonSchema, body).reason);
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PRICING")
   @Get("ad-discounts")
   adDiscounts() {
     return listAdDiscounts();
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PRICING")
   @Post("ad-discounts")
   async createAdDiscount(@CurrentUser() a: RequestActor, @Body() body: unknown) {
     return createAdDiscount(a.id, parse(adDiscountInputSchema, body));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PRICING")
   @Put("ad-discounts/:id")
   async updateAdDiscount(@CurrentUser() a: RequestActor, @Param("id") discountId: string, @Body() body: unknown) {
     return updateAdDiscount(a.id, id(discountId), parse(adDiscountUpdateSchema, body));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PRICING")
   @Delete("ad-discounts/:id")
   async deleteAdDiscount(@CurrentUser() a: RequestActor, @Param("id") discountId: string, @Body() body: unknown) {
     return deleteAdDiscount(a.id, id(discountId), parse(reasonSchema, body).reason);
   }
 
   /** The server-side price calculation every screen and checkout must use. */
+  @RequireAdminPermission("ADS_MANAGE_PRICING")
   @Post("ad-quote")
   adQuote(@Body() body: unknown) {
     return quoteAdPricing(parse(adQuoteInputSchema, body));
   }
 
   // ── Advertisers ──
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Get("advertisers")
   advertisers() {
     return listAdvertisers();
   }
 
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Post("advertisers")
   async createAdvertiser(@CurrentUser() a: RequestActor, @Body() body: unknown) {
     return createAdvertiser(a.id, parse(advertiserInputSchema, body));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Put("advertisers/:id")
   async updateAdvertiser(@CurrentUser() a: RequestActor, @Param("id") advertiserId: string, @Body() body: unknown) {
     return updateAdvertiser(a.id, id(advertiserId), parse(advertiserInputSchema, body));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Delete("advertisers/:id")
   async deleteAdvertiser(@CurrentUser() a: RequestActor, @Param("id") advertiserId: string, @Body() body: unknown) {
     return deleteAdvertiser(a.id, id(advertiserId), parse(reasonSchema, body).reason);
   }
 
   // ── Explore placement ──
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Get("explore-placement")
   explorePlacement() {
     return getExplorePlacementSettings();
   }
 
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Put("explore-placement")
   async saveExplorePlacement(@CurrentUser() a: RequestActor, @Body() body: unknown) {
     return saveExplorePlacementSettings(a.id, parse(explorePlacementSettingsSchema, body));
   }
 
   // ── Captive-portal banner inventory ──
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Get("banner-slots")
   bannerSlots(@Query("siteId") siteId?: string) {
     return listSiteBannerSlots(parse(uuidSchema, siteId));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Post("banner-slots")
   async reserveBannerSlot(@CurrentUser() a: RequestActor, @Body() body: unknown) {
     return createBannerSlot(a.id, parse(adBannerSlotInputSchema, body));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Delete("banner-slots/:id")
   async releaseBannerSlot(@CurrentUser() a: RequestActor, @Param("id") slotId: string, @Body() body: unknown) {
     return releaseBannerSlot(a.id, id(slotId), parse(reasonSchema, body).reason);
@@ -575,17 +616,20 @@ export class AdminController {
   }
 
   // ── Ad campaigns (policy-aware portal ads) ──
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Get("campaigns")
   campaigns() {
     return listCampaigns();
   }
 
   /** Self-service campaigns waiting for approval, oldest first. */
+  @RequireAdminPermission("ADS_REVIEW_CAMPAIGNS")
   @Get("campaigns/review-queue")
   campaignsForReview() {
     return listCampaignsForReview();
   }
 
+  @RequireAdminPermission("ADS_REVIEW_CAMPAIGNS")
   @Post("campaigns/:id/review")
   reviewCampaignRoute(
     @CurrentUser() a: RequestActor,
@@ -599,16 +643,19 @@ export class AdminController {
     );
   }
 
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Post("campaigns")
   createCampaign(@CurrentUser() a: RequestActor, @Body() body: unknown) {
     return createCampaign(a.id, parse(adCampaignInputSchema, body));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Put("campaigns/:id")
   updateCampaign(@CurrentUser() a: RequestActor, @Param("id") campaignId: string, @Body() body: unknown) {
     return updateCampaign(a.id, id(campaignId), parse(adCampaignInputSchema, body));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Post("campaigns/:id/status")
   campaignStatus(@CurrentUser() a: RequestActor, @Param("id") campaignId: string, @Body() body: unknown) {
     const input = parse(z.object({ status: adCampaignStatusSchema, reason: z.string().trim().min(3).max(300) }), body);
@@ -616,52 +663,61 @@ export class AdminController {
   }
 
   /** Ending a campaign keeps its delivery history; the row is never hard-deleted. */
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Delete("campaigns/:id")
   endCampaign(@CurrentUser() a: RequestActor, @Param("id") campaignId: string, @Body() body: unknown) {
     return deleteCampaign(a.id, id(campaignId), parse(reasonSchema, body).reason);
   }
 
   /** Records money actually received; a paid campaign cannot go live without it. */
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Post("campaigns/:id/payments")
   recordPayment(@CurrentUser() a: RequestActor, @Param("id") campaignId: string, @Body() body: unknown) {
     return recordCampaignPayment(a.id, id(campaignId), parse(adCampaignPaymentInputSchema, body));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Post("campaigns/:id/refund")
   refundPayment(@CurrentUser() a: RequestActor, @Param("id") campaignId: string, @Body() body: unknown) {
     return refundCampaignPayment(a.id, id(campaignId), parse(reasonSchema, body).reason);
   }
 
   /** Sends a mobile-money prompt to the advertiser's phone; the webhook confirms it. */
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Post("campaigns/:id/payments/mobile")
   startMobilePayment(@CurrentUser() a: RequestActor, @Param("id") campaignId: string, @Body() body: unknown) {
     return startCampaignMobilePayment(a.id, id(campaignId), parse(adMobilePaymentInputSchema, body));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Get("campaigns/:id/payment-attempts")
   paymentAttempts(@Param("id") campaignId: string) {
     return listCampaignPaymentAttempts(id(campaignId));
   }
 
   /** Real delivery for one campaign: unique reach, clicks and daily trend. */
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Get("campaigns/:id/analytics")
   campaignAnalytics(@Param("id") campaignId: string, @Query() query: Record<string, string | undefined>) {
     return campaignAdAnalytics(id(campaignId), parse(adAnalyticsQuerySchema, query).days);
   }
 
   /** Delivery across every campaign, for the Ads manager overview. */
+  @RequireAdminPermission("ADS_VIEW_REVENUE")
   @Get("ads/analytics")
   adsAnalytics(@Query() query: Record<string, string | undefined>) {
     return advertisingOverview(parse(adAnalyticsQuerySchema, query).days);
   }
 
   /** Cash received, recognised revenue and partner commission in one report. */
+  @RequireAdminPermission("ADS_VIEW_REVENUE")
   @Get("ads/revenue")
   adsRevenue(@Query() query: Record<string, string | undefined>) {
     const input = parse(adRevenueQuerySchema, query);
     return adRevenueReport(input.days, input.channel);
   }
 
+  @RequireAdminPermission("ADS_VIEW_REVENUE")
   @Get("ads/revenue/export.csv")
   async adsRevenueCsv(
     @Query() query: Record<string, string | undefined>,
@@ -677,16 +733,19 @@ export class AdminController {
   }
 
   // ── Advo Partner referral commissions ──
+  @RequireAdminPermission("ADS_MANAGE_PARTNERS")
   @Get("ad-partner-policies")
   adPartnerPolicies() {
     return listAdPartnerPolicies();
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PARTNERS")
   @Post("ad-partner-policies")
   createAdPartnerPolicyRoute(@CurrentUser() a: RequestActor, @Body() body: unknown) {
     return createAdPartnerPolicy(a.id, parse(adPartnerPolicyInputSchema, body));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PARTNERS")
   @Put("ad-partner-policies/:id")
   updateAdPartnerPolicyRoute(
     @CurrentUser() a: RequestActor,
@@ -700,6 +759,7 @@ export class AdminController {
     );
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PARTNERS")
   @Delete("ad-partner-policies/:id")
   deleteAdPartnerPolicyRoute(
     @CurrentUser() a: RequestActor,
@@ -714,11 +774,13 @@ export class AdminController {
   }
 
   /** Partner codes assigned to Advo Partners, for the referral desk. */
+  @RequireAdminPermission("ADS_MANAGE_PARTNERS")
   @Get("ad-partners")
   adPartners() {
     return listAdPartnerCodes();
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PARTNERS")
   @Put("ad-partners/:resellerId/code")
   assignAdPartnerCode(
     @CurrentUser() a: RequestActor,
@@ -732,6 +794,7 @@ export class AdminController {
     );
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PARTNERS")
   @Get("ad-partners/resolve")
   resolveAdPartner(@Query() query: Record<string, string | undefined>) {
     return resolveAdPartnerCode(
@@ -739,11 +802,13 @@ export class AdminController {
     );
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PARTNERS")
   @Get("ad-partner-commissions")
   adPartnerCommissions(@Query() query: Record<string, string | undefined>) {
     return listAdPartnerCommissions(parse(partnerCommissionQuerySchema, query));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_PARTNERS")
   @Get("ad-partner-summary")
   adPartnerSummary() {
     return adPartnerCommissionSummary();
@@ -755,11 +820,13 @@ export class AdminController {
   }
 
   // ── Customer promotion requests (guest-portal leads, across all resellers) ──
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Get("promotions")
   promotions(@Query() query: Record<string, string | undefined>) {
     return listAdminPromotionRequests(parse(promotionFiltersSchema, query));
   }
 
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Post("promotions/:id/state")
   promotionState(@CurrentUser() a: RequestActor, @Param("id") promotionId: string, @Body() body: unknown) {
     const input = parse(promotionRequestStateInputSchema, body);
@@ -770,6 +837,7 @@ export class AdminController {
   }
 
   /** Turns an accepted guest lead into a draft campaign with its own advertiser. */
+  @RequireAdminPermission("ADS_MANAGE_CAMPAIGNS")
   @Post("promotions/:id/convert")
   convertPromotion(@CurrentUser() a: RequestActor, @Param("id") promotionId: string) {
     return convertPromotionRequest(a.id, id(promotionId));

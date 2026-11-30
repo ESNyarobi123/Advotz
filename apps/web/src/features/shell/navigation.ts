@@ -1,4 +1,4 @@
-import type { SessionUser } from "@advo/contracts";
+import type { AdminPermission, SessionUser } from "@advo/contracts";
 import type { MessageKey } from "@advo/i18n";
 import {
   Activity,
@@ -51,6 +51,8 @@ export type NavItem = {
   icon: LucideIcon;
   /** Visible in the sidebar as a muted "shadow" row that cannot be opened. */
   disabled?: boolean;
+  /** Admin scope required to see and use this page; absent means every Admin. */
+  permission?: AdminPermission;
 };
 
 /** A labelled, collapsible group of nav items rendered in the sidebar. */
@@ -83,6 +85,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/campaigns": Megaphone,
   "/admin/promotions": Inbox,
   "/admin/settings": Settings,
+  "/admin/permissions": ShieldCheck,
   "/admin/mail": Mail,
   "/admin/support": HelpCircle,
   "/reseller": LayoutDashboard,
@@ -111,8 +114,18 @@ export const HOME: Record<Role, string> = {
   ADVERTISER: "/advertiser",
 };
 
-function item(href: string, labelKey: MessageKey, opts?: { disabled?: boolean }): NavItem {
-  return { href, labelKey, icon: ICONS[href] ?? LayoutDashboard, disabled: opts?.disabled };
+function item(
+  href: string,
+  labelKey: MessageKey,
+  opts?: { disabled?: boolean; permission?: AdminPermission },
+): NavItem {
+  return {
+    href,
+    labelKey,
+    icon: ICONS[href] ?? LayoutDashboard,
+    disabled: opts?.disabled,
+    permission: opts?.permission,
+  };
 }
 
 /** The first item of every section — used to separate sections on the icon rail. */
@@ -149,21 +162,42 @@ export const SECTIONS: Record<Role, NavSection[]> = {
       item("/admin/ledger", "nav.ledger"),
     ]),
     section("ads", "nav.group.ads", [
-      item("/admin/advertisers", "nav.advertisers"),
-      item("/admin/ads-pricing", "nav.adsPricing"),
-      item("/admin/banner-inventory", "nav.bannerInventory"),
-      item("/admin/explore-placement", "nav.explorePlacement"),
-      item("/admin/ads-performance", "nav.adsPerformance"),
-      item("/admin/ad-partner-commissions", "nav.partnerCommissions"),
-      item("/admin/ads-revenue", "nav.adsRevenue"),
+      item("/admin/advertisers", "nav.advertisers", {
+        permission: "ADS_MANAGE_CAMPAIGNS",
+      }),
+      item("/admin/ads-pricing", "nav.adsPricing", {
+        permission: "ADS_MANAGE_PRICING",
+      }),
+      item("/admin/banner-inventory", "nav.bannerInventory", {
+        permission: "ADS_MANAGE_CAMPAIGNS",
+      }),
+      item("/admin/explore-placement", "nav.explorePlacement", {
+        permission: "ADS_MANAGE_CAMPAIGNS",
+      }),
+      item("/admin/ads-performance", "nav.adsPerformance", {
+        permission: "ADS_VIEW_REVENUE",
+      }),
+      item("/admin/ad-partner-commissions", "nav.partnerCommissions", {
+        permission: "ADS_MANAGE_PARTNERS",
+      }),
+      item("/admin/ads-revenue", "nav.adsRevenue", {
+        permission: "ADS_VIEW_REVENUE",
+      }),
     ]),
     section("system", "nav.group.system", [
       item("/admin/listings", "nav.listings"),
       item("/admin/hotspots", "nav.hotspots"),
-      item("/admin/campaigns", "nav.campaigns"),
-      item("/admin/promotions", "nav.promotionRequests"),
+      item("/admin/campaigns", "nav.campaigns", {
+        permission: "ADS_MANAGE_CAMPAIGNS",
+      }),
+      item("/admin/promotions", "nav.promotionRequests", {
+        permission: "ADS_MANAGE_CAMPAIGNS",
+      }),
       item("/admin/mail", "nav.mail"),
       item("/admin/settings", "nav.settings"),
+      item("/admin/permissions", "nav.permissions", {
+        permission: "STAFF_MANAGE",
+      }),
       item("/admin/support", "nav.support"),
     ]),
   ],

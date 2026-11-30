@@ -1593,6 +1593,44 @@ export const adminScreensEn = {
   "admin.adsRevenue.col.recognized": "Recognised",
   "admin.adsRevenue.col.commission": "Commission",
   "admin.adsRevenue.col.campaigns": "Campaigns",
+  "admin.permissions.eyebrow": "Staff · Access",
+  "admin.permissions.title": "Roles & permissions",
+  "admin.permissions.description":
+    "What each role can reach, and which advertising scopes each Admin holds. An Admin with no scopes is a full Admin.",
+  "admin.permissions.rolesTitle": "Built-in roles",
+  "admin.permissions.rolesHint":
+    "Fixed product roles; the advertising scopes below narrow Admin access only.",
+  "admin.permissions.role.admin": "Admin",
+  "admin.permissions.role.adminBody":
+    "Platform operations, finance and support. Advertising access can be narrowed per Admin.",
+  "admin.permissions.role.reseller": "Reseller",
+  "admin.permissions.role.resellerBody":
+    "Own sites, packages, customers, orders and wallet.",
+  "admin.permissions.role.agent": "Agent",
+  "admin.permissions.role.agentBody":
+    "Leads, invitations, commissions and wallet.",
+  "admin.permissions.role.advertiser": "Advertiser",
+  "admin.permissions.role.advertiserBody":
+    "Own campaigns, delivery, renewals and new bookings.",
+  "admin.permissions.staffTitle": "Admin advertising scopes",
+  "admin.permissions.staffHint":
+    "Tick the scopes an Admin needs. Leave all unticked for full access. You cannot edit your own row.",
+  "admin.permissions.fullAccess": "Full access",
+  "admin.permissions.restricted": "Restricted",
+  "admin.permissions.selfNote":
+    "This is your own account; ask another full Admin to change it.",
+  "admin.permissions.perm.pricing": "Pricing & discounts",
+  "admin.permissions.perm.campaigns": "Campaigns & billing",
+  "admin.permissions.perm.review": "Campaign review",
+  "admin.permissions.perm.partners": "Partner commissions",
+  "admin.permissions.perm.revenue": "Analytics & revenue",
+  "admin.permissions.perm.staff": "Staff permissions",
+  "admin.permissions.noneHint":
+    "No scope ticked means this Admin keeps full access.",
+  "admin.permissions.save": "Save scopes",
+  "admin.permissions.saving": "Saving…",
+  "admin.permissions.saved": "Scopes updated for {name}.",
+  "admin.permissions.makeFull": "Make full Admin",
   "admin.campaigns.action.performance": "Performance",
   "admin.campaigns.review.NOT_SUBMITTED": "Draft",
   "admin.campaigns.review.PENDING_REVIEW": "In review",
@@ -5182,6 +5220,44 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.adsRevenue.col.recognized": "Iliyotambuliwa",
   "admin.adsRevenue.col.commission": "Kamisheni",
   "admin.adsRevenue.col.campaigns": "Kampeni",
+  "admin.permissions.eyebrow": "Timu · Ufikiaji",
+  "admin.permissions.title": "Majukumu na ruhusa",
+  "admin.permissions.description":
+    "Kila jukumu linaweza kufikia nini, na ni maeneo gani ya utangazaji kila Admin anayo. Admin asiye na kipengele ni Admin kamili.",
+  "admin.permissions.rolesTitle": "Majukumu ya msingi",
+  "admin.permissions.rolesHint":
+    "Majukumu haya hayabadiliki; ruhusa za utangazaji hupunguza ufikiaji wa Admin pekee.",
+  "admin.permissions.role.admin": "Admin",
+  "admin.permissions.role.adminBody":
+    "Uendeshaji wa jukwaa, fedha na msaada. Ufikiaji wa utangazaji unaweza kupunguzwa kwa kila Admin.",
+  "admin.permissions.role.reseller": "Muuzaji",
+  "admin.permissions.role.resellerBody":
+    "Site zake, vifurushi, wateja, oda na pochi.",
+  "admin.permissions.role.agent": "Wakala",
+  "admin.permissions.role.agentBody":
+    "Wateja tarajali, mialiko, kamisheni na pochi.",
+  "admin.permissions.role.advertiser": "Mtangazaji",
+  "admin.permissions.role.advertiserBody":
+    "Kampeni zake, uwasilishaji, uhuishaji na booking mpya.",
+  "admin.permissions.staffTitle": "Maeneo ya utangazaji ya Admin",
+  "admin.permissions.staffHint":
+    "Chagua maeneo ambayo Admin anahitaji. Acha yote bila kuchaguliwa kwa ufikiaji kamili. Hurekebishi safu yako mwenyewe.",
+  "admin.permissions.fullAccess": "Ufikiaji kamili",
+  "admin.permissions.restricted": "Umepunguzwa",
+  "admin.permissions.selfNote":
+    "Hii ni akaunti yako; omba Admin kamili mwingine kuibadilisha.",
+  "admin.permissions.perm.pricing": "Bei na punguzo",
+  "admin.permissions.perm.campaigns": "Kampeni na malipo",
+  "admin.permissions.perm.review": "Ukaguzi wa kampeni",
+  "admin.permissions.perm.partners": "Kamisheni za washirika",
+  "admin.permissions.perm.revenue": "Uchanganuzi na mapato",
+  "admin.permissions.perm.staff": "Ruhusa za timu",
+  "admin.permissions.noneHint":
+    "Hakuna kipengele kilichochaguliwa maana yake Admin huyu ana ufikiaji kamili.",
+  "admin.permissions.save": "Hifadhi maeneo",
+  "admin.permissions.saving": "Inahifadhi…",
+  "admin.permissions.saved": "Maeneo yamebadilishwa kwa {name}.",
+  "admin.permissions.makeFull": "Fanya Admin kamili",
   "admin.campaigns.action.performance": "Utendaji",
   "admin.campaigns.review.NOT_SUBMITTED": "Rasimu",
   "admin.campaigns.review.PENDING_REVIEW": "Inakaguliwa",

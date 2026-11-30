@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { adminPermissionSchema } from "./admin-permissions.js";
 import {
   commercialPromiseSchema,
   planLifecycleSchema,
@@ -13,6 +14,7 @@ export * from "./ad-pricing.js";
 export * from "./advertiser.js";
 export * from "./ad-partner.js";
 export * from "./ad-revenue.js";
+export * from "./admin-permissions.js";
 export * from "./banner-slots.js";
 export * from "./explore-placement.js";
 export * from "./ad-events.js";
@@ -359,6 +361,8 @@ export const sessionUserSchema = z.object({
     UserStatus.CLOSED,
   ]),
   emailVerifiedAt: z.string().datetime().nullable(),
+  /** Admin advertising scopes; empty on every non-Admin and on full Admins. */
+  adminPermissions: z.array(adminPermissionSchema).optional(),
   resellerId: z.string().uuid().nullable(),
   agentId: z.string().uuid().nullable(),
   mfaEnabled: z.boolean(),

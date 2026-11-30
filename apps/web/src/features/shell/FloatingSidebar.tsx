@@ -67,7 +67,15 @@ function SidebarBody({
 }) {
   const pathname = usePathname();
   const home = HOME[role];
-  const sections = SECTIONS[role];
+  // Full Admins carry an empty list; a narrowed Admin sees only their scopes.
+  const held = user?.adminPermissions ?? [];
+  const canSee = (entry: NavItem) =>
+    !entry.permission || held.length === 0 || held.includes(entry.permission);
+  const sections = SECTIONS[role].map((section) => ({
+    ...section,
+    items: section.items.filter(canSee),
+  }));
+  const nav = NAV[role].filter(canSee);
   const supportHref = HELP_HREF[role];
   const { t } = useI18n();
   const system = role === "ADMIN" || role === "RESELLER" || role === "AGENT";
@@ -100,7 +108,7 @@ function SidebarBody({
       <ScrollShadow className={`mt-3 min-h-0 flex-1 ${collapsed ? "px-2" : "px-2.5"}`} hideScrollBar size={28}>
         {collapsed ? (
           <nav aria-label={t("nav.main")} className="flex flex-col gap-1">
-            {NAV[role].map((entry, index) => (
+            {nav.map((entry, index) => (
               <div key={entry.href}>
                 {index > 0 && isFirstOfSection(entry, sections) ? <Separator className="my-1.5 bg-white/10" /> : null}
                 <RailLink active={isActive(pathname, entry.href, home)} entry={entry} onNavigate={onNavigate} />

@@ -24,6 +24,7 @@ PostgreSQL 16 with Prisma 6.19. The schema is `packages/db/prisma/schema.prisma`
 | `20261130110000_advertiser_accounts` | `ADVERTISER` user role and OTP purpose; `Advertiser.userId` (one owner), `verifiedAt` and `registrationSource` so a self-registering business claims the row staff already entered |
 | `20261130120000_ad_partner_commissions` | `Reseller.adPartnerCode`, `AdPartnerCommissionPolicy` and `AdPartnerCommission`, plus the `RESELLER_COMMISSION_PENDING` ledger account |
 | `20261130130000_campaign_review` | `AdCampaign.reviewState`, submission and review timestamps, reviewer and note, so a self-service campaign cannot go live unapproved |
+| `20261130140000_admin_permissions` | `User.adminPermissions` (TEXT[]): advertising scopes for Admin accounts, where an empty list means full access |
 
 Apply them with `pnpm db:migrate:deploy`. In Docker, the one-shot `migrate` service runs this before the API starts. `GET /health/ready` reports `database: "unmigrated"` (HTTP 503) when no finished migration is recorded.
 

@@ -368,12 +368,31 @@ period is a later refinement.
   `sponsoredExploreItems`, so competing promotions share the top of the list
   fairly without a counter.
 
+## Implemented: staff roles and advertising permissions (Phase Two, slice 15)
+
+- `User.adminPermissions` narrows what an Admin may change in the Ads manager.
+  An **empty list means full access**, so every existing Admin keeps exactly the
+  access they had; a non-empty list grants precisely those scopes.
+- Scopes: pricing and discounts, campaigns and billing, campaign review, partner
+  commissions, analytics and revenue, and staff management. The matching API
+  groups are enforced by `AdminPermissionGuard`; nav items are hidden for scopes
+  an Admin does not hold, and the API refuses them even if called directly.
+- Admin → Roles & permissions shows the fixed product roles (Admin, Reseller,
+  Agent, Advertiser) and their landing pages, plus one row per Admin with the
+  scope checkboxes. Unticking every box restores full access.
+- Safety rules: an Admin cannot edit their own row (a restricted Admin cannot
+  widen their own access), and the last unrestricted Admin cannot be narrowed
+  away. Every change is audited with before/after scopes.
+- Campaign review is a separate scope from campaign authoring/billing, so a
+  reviewer can approve work without being able to record payments or change
+  prices.
+
 ## Next slices (in order)
 
-1. **Roles and permissions matrix** — add advertiser-scoped support and
-   per-role limits on what each dashboard may change.
-2. **Advertiser creative uploads** — bookings use text and links today; an
+1. **Advertiser creative uploads** — bookings use text and links today; an
    advertiser-owned image upload would complete the creative surface.
-3. **Promotion lead conversion for Events/Holidays/Jobs** — conversion today
+2. **Promotion lead conversion for Events/Holidays/Jobs** — conversion today
    creates banner campaigns from guest leads; the other channels can reuse the
    same path.
+3. **Partner self-service dashboard** — partners can see commissions in Admin;
+   a scoped partner view would show their own referrals and payouts.

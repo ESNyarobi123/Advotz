@@ -94,6 +94,12 @@ model User {
   status          UserStatus @default(PENDING_VERIFICATION)
   emailVerifiedAt DateTime?
   mfaEnabled      Boolean    @default(false)
+  /**
+   * Admin-only advertising scopes. Empty means full access, which keeps every
+   * existing Admin unrestricted; a non-empty list narrows what that Admin may
+   * change in the Ads manager.
+   */
+  adminPermissions String[]  @default([])
   mfaSecretEnc    String?
   /// Last accepted TOTP time step (unix seconds / 30); codes at or before it are replays.
   mfaLastStep     Int?

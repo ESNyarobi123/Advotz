@@ -9,10 +9,24 @@ import {
   createParamDecorator,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { ErrorCode, UserRole, type Impersonation, type SessionUser } from "@advo/contracts";
+import {
+  ErrorCode,
+  UserRole,
+  type AdminPermission,
+  type Impersonation,
+  type SessionUser,
+} from "@advo/contracts";
 
 export const ROLES_KEY = "roles";
 export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
+
+/**
+ * Narrower than a role: an Admin with an empty permission list is a full Admin,
+ * and one with a list may use only those advertising scopes.
+ */
+export const ADMIN_PERMISSION_KEY = "adminPermission";
+export const RequireAdminPermission = (permission: AdminPermission) =>
+  SetMetadata(ADMIN_PERMISSION_KEY, permission);
 
 export const SESSION_COOKIE = "advo_session";
 /**
@@ -103,6 +117,39 @@ export class RolesGuard implements CanActivate {
         message: request.actor.mfaEnabled
           ? "Sign in again with your authentication code"
           : "Enable two-factor authentication before using Admin tools",
+      });
+    }
+    return true;
+  }
+}
+
+@Injectable()
+export class AdminPermissionGuard implements CanActivate {
+  constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const permission = this.reflector.getAllAndOverride<
+      AdminPermission | undefined
+    >(ADMIN_PERMISSION_KEY, [context.getHandler(), context.getClass()]);
+    if (!permission) return true;
+
+    const request = context
+      .switchToHttp()
+      .getRequest<{ actor?: RequestActor }>();
+    const actor = request.actor;
+    if (!actor || actor.role !== UserRole.ADMIN) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: "Admin account required",
+      });
+    }
+    // An empty list is the backward-compatible "full Admin" state.
+    const held = actor.adminPermissions ?? [];
+    if (held.length === 0) return true;
+    if (!held.includes(permission)) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: "This Admin account does not have that advertising permission",
       });
     }
     return true;

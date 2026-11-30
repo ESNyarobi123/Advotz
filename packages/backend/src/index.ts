@@ -36,7 +36,9 @@ export { AppExceptionFilter } from "./common/filters/app-exception.filter.js";
 export {
   SessionAuthGuard,
   RolesGuard,
+  AdminPermissionGuard,
   Roles,
+  RequireAdminPermission,
   CurrentUser,
   AuthLookup,
 } from "./common/guards/session.guard.js";

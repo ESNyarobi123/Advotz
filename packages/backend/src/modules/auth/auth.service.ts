@@ -1742,6 +1742,8 @@ export class AuthService extends AuthLookup {
       name: user.name,
       status: user.status as SessionUser["status"],
       emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
+      adminPermissions:
+        user.adminPermissions as SessionUser["adminPermissions"],
       resellerId: user.reseller?.id ?? null,
       agentId: user.agent?.id ?? null,
       mfaEnabled: user.mfaEnabled,
