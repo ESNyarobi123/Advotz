@@ -281,11 +281,35 @@ period is a later refinement.
 - A partner-specific policy beats the global fallback; a zero-day hold is
   released immediately at accrual.
 
+## Implemented: advertising revenue dashboard (Phase Two, slice 11)
+
+- `GET /admin/ads/revenue?days=&channel=` reports the window in which cash
+  arrived, with each payment in its current position:
+  - **cash received** — every payment in the window, refunded ones included;
+  - **recognised** — confirmed and moved to advertising revenue when the
+    campaign went live;
+  - **deferred** — confirmed, campaign not live yet;
+  - **refunded** — money returned in that window;
+  - **partner commission** — accrued and not reversed on those payments;
+  - **net revenue** — recognised minus partner commission.
+- The same report breaks down by channel, advertiser (top 50) and partner, and
+  carries a zero-filled daily series of cash received. A channel filter applies
+  to every part of the report, including the CSV.
+- `GET /admin/ads/revenue/export.csv` returns the exact payments behind the
+  dashboard — one row per payment with campaign, advertiser, channel, partner,
+  method, reference, amount, state, recognised and refunded timestamps.
+- Admin → Ads manager → Ads revenue shows the totals, trend and three tables,
+  and offers the CSV download. It reads payment rows directly, so the numbers
+  cannot drift from the ledger entries those payments posted.
+- House campaigns are not billable and do not appear; a campaign whose catalogue
+  product was removed is reported under "No catalogue product" rather than
+  silently dropped.
+
 ## Next slices (in order)
 
-1. **Revenue dashboard** — paid advertising against recognised revenue, by
-   channel, advertiser and partner.
-2. **Approval workflow** — a self-service renewal is a draft today; the next
+1. **Approval workflow** — a self-service renewal is a draft today; the next
    step is a review queue with approve/reject and creative changes.
-3. **Advertiser self-service new bookings** — renewals work today; a new
+2. **Advertiser self-service new bookings** — renewals work today; a new
    campaign still starts with Advo staff.
+3. **Promotions feed mixing** — paid Promotions campaigns already enter the
+   Explore feed; the remaining gap is the Promotions channel's own surface.

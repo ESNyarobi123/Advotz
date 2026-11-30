@@ -11,6 +11,7 @@ import {
   Building2,
   CalendarRange,
   CreditCard,
+  Coins,
   Cpu,
   Gauge,
   HandCoins,
@@ -70,6 +71,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/explore-placement": ListOrdered,
   "/admin/ads-performance": BarChart3,
   "/admin/ad-partner-commissions": HandCoins,
+  "/admin/ads-revenue": Coins,
   "/admin/commissions": TrendingUp,
   "/admin/controllers": Cpu,
   "/admin/network": Wifi,
@@ -153,6 +155,7 @@ export const SECTIONS: Record<Role, NavSection[]> = {
       item("/admin/explore-placement", "nav.explorePlacement"),
       item("/admin/ads-performance", "nav.adsPerformance"),
       item("/admin/ad-partner-commissions", "nav.partnerCommissions"),
+      item("/admin/ads-revenue", "nav.adsRevenue"),
     ]),
     section("system", "nav.group.system", [
       item("/admin/listings", "nav.listings"),

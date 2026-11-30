@@ -7,6 +7,7 @@ import {
   adPartnerCommissionStateSchema,
   adPartnerPolicyInputSchema,
   adPartnerPolicyUpdateSchema,
+  adRevenueQuerySchema,
   adDiscountInputSchema,
   adMobilePaymentInputSchema,
   explorePlacementSettingsSchema,
@@ -147,6 +148,10 @@ import {
   advertisingOverview,
   campaignAdAnalytics,
 } from "../ads/ad-analytics.service.js";
+import {
+  adRevenueCsv,
+  adRevenueReport,
+} from "../ads/ad-revenue.service.js";
 import {
   adPartnerCommissionSummary,
   createAdPartnerPolicy,
@@ -626,6 +631,27 @@ export class AdminController {
   @Get("ads/analytics")
   adsAnalytics(@Query() query: Record<string, string | undefined>) {
     return advertisingOverview(parse(adAnalyticsQuerySchema, query).days);
+  }
+
+  /** Cash received, recognised revenue and partner commission in one report. */
+  @Get("ads/revenue")
+  adsRevenue(@Query() query: Record<string, string | undefined>) {
+    const input = parse(adRevenueQuerySchema, query);
+    return adRevenueReport(input.days, input.channel);
+  }
+
+  @Get("ads/revenue/export.csv")
+  async adsRevenueCsv(
+    @Query() query: Record<string, string | undefined>,
+    @Res() res: HttpReply,
+  ) {
+    const input = parse(adRevenueQuerySchema, query);
+    const { filename, csv } = await adRevenueCsv(input.days, input.channel);
+    res
+      .header("Content-Type", "text/csv; charset=utf-8")
+      .header("Content-Disposition", `attachment; filename="${filename}"`)
+      .header("Cache-Control", "no-store")
+      .send(csv);
   }
 
   // ── Advo Partner referral commissions ──

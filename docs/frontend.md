@@ -9,7 +9,7 @@ Two Next.js 15 App Router apps (React 19, Tailwind CSS 4) share `@advo/ui` (bran
 | Marketing | `/`, `/features`, `/pricing`, `/advertise`, `/contact` |
 | Auth | `/login` (with the TOTP step for Admins), `/register`, `/advertise` (advertiser sign-up), `/verify`, `/forgot-password`, `/invite/[token]` |
 | Onboarding | `/onboarding` |
-| Admin (23 pages) | Overview, Resellers, Agents, Plans, Capacity tiers, Advertisers, Ads pricing, Banner inventory, Explore placement, Ad performance, Partner commissions, Commissions, Controllers, Sites & devices, Payments, Withdrawals, Ledger, Listings, Campaigns, Settings, Operations, Support, Audit log |
+| Admin (24 pages) | Overview, Resellers, Agents, Plans, Capacity tiers, Advertisers, Ads pricing, Banner inventory, Explore placement, Ad performance, Partner commissions, Ads revenue, Commissions, Controllers, Sites & devices, Payments, Withdrawals, Ledger, Listings, Campaigns, Settings, Operations, Support, Audit log |
 | Reseller (11 pages) | Overview, Subscription, Sites & devices, Packages, Vouchers, Captive Portal, Customers & access, Payments, Wallet, Support |
 | Agent (5 pages) | Overview, Leads & invitations, Commissions, Wallet, Support |
 | Advertiser (1 page) | Overview: profile, spend, measured delivery and renewals |
