@@ -161,3 +161,33 @@ export const adPartnerCodeResolveSchema = z.object({
   code: z.string().trim().min(1).max(24),
 });
 export type AdPartnerCodeResolve = z.infer<typeof adPartnerCodeResolveSchema>;
+
+/** One campaign referred by this partner, with what it earned them. */
+export type PartnerReferralRow = {
+  campaignId: string;
+  name: string;
+  advertiserName: string;
+  status: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  paid: boolean;
+  commissionTzs: string;
+  commissionState: AdPartnerCommissionState | null;
+};
+
+/** A partner's own view of the referrals and commission they earned. */
+export type PartnerDashboard = {
+  partner: {
+    resellerId: string;
+    businessName: string;
+    code: string | null;
+  };
+  totals: {
+    pendingTzs: string;
+    availableTzs: string;
+    reversedTzs: string;
+    commissionCount: number;
+  };
+  referrals: PartnerReferralRow[];
+  commissions: AdPartnerCommissionView[];
+};

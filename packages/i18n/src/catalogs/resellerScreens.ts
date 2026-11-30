@@ -703,6 +703,45 @@ export const resellerScreensEn = {
   "agent.commissions.col.state": "State",
   "agent.commissions.col.availableFrom": "Available from",
   "agent.commissions.shareOf": "{rate} of {base}",
+  "reseller.advertising.eyebrow": "Advertising · Partner",
+  "reseller.advertising.title": "Advertising referrals",
+  "reseller.advertising.description":
+    "Your partner code, the campaigns it referred, and the commission each one earned.",
+  "reseller.advertising.codeTitle": "Your partner code",
+  "reseller.advertising.noCode":
+    "No partner code yet. Ask Advo to assign one to start earning.",
+  "reseller.advertising.codeHint":
+    "Share this code with a business you refer. When Advo records their campaign, the commission is attributed to you.",
+  "reseller.advertising.copy": "Copy code",
+  "reseller.advertising.copied": "Copied",
+  "reseller.advertising.pending": "On hold",
+  "reseller.advertising.pendingHint":
+    "Earned, waiting for the hold period to end.",
+  "reseller.advertising.available": "Available",
+  "reseller.advertising.availableHint":
+    "Released to your withdrawable wallet balance.",
+  "reseller.advertising.reversed": "Reversed",
+  "reseller.advertising.reversedHint":
+    "Clawed back after an advertiser refund.",
+  "reseller.advertising.count": "Commissions",
+  "reseller.advertising.countHint": "Commission records in total.",
+  "reseller.advertising.walletHint":
+    "Released commission is part of your normal wallet balance.",
+  "reseller.advertising.walletLink": "Open wallet",
+  "reseller.advertising.referralsTitle": "Referred campaigns",
+  "reseller.advertising.noReferrals":
+    "No campaign has used your code yet.",
+  "reseller.advertising.commissionsTitle": "Commission history",
+  "reseller.advertising.noCommissions": "No commission recorded yet.",
+  "reseller.advertising.yes": "Paid",
+  "reseller.advertising.no": "Not paid",
+  "reseller.advertising.none": "None",
+  "reseller.advertising.col.campaign": "Campaign",
+  "reseller.advertising.col.advertiser": "Advertiser",
+  "reseller.advertising.col.status": "Status",
+  "reseller.advertising.col.paid": "Payment",
+  "reseller.advertising.col.commission": "Commission",
+  "reseller.advertising.col.state": "State",
 } as const;
 
 export type ResellerScreenKey = keyof typeof resellerScreensEn;
@@ -1398,6 +1437,45 @@ export const resellerScreensSw: Record<ResellerScreenKey, string> = {
   "agent.commissions.col.state": "Hali",
   "agent.commissions.col.availableFrom": "Inapatikana kuanzia",
   "agent.commissions.shareOf": "{rate} ya {base}",
+  "reseller.advertising.eyebrow": "Utangazaji · Mshirika",
+  "reseller.advertising.title": "Rufaa za matangazo",
+  "reseller.advertising.description":
+    "Msimbo wako wa mshirika, kampeni ulizorufaa, na kamisheni kila moja ilipata.",
+  "reseller.advertising.codeTitle": "Msimbo wako wa mshirika",
+  "reseller.advertising.noCode":
+    "Bado huna msimbo wa mshirika. Omba Advo wakupe ili uanze kupata kamisheni.",
+  "reseller.advertising.codeHint":
+    "Share msimbo huu kwa biashara unayorufaa. Advo anaporekodi kampeni yao, kamisheni inahesabiwa kwako.",
+  "reseller.advertising.copy": "Nakili msimbo",
+  "reseller.advertising.copied": "Imenakiliwa",
+  "reseller.advertising.pending": "Imeshikiliwa",
+  "reseller.advertising.pendingHint":
+    "Imepatikana, inasubiri kipindi cha kushikilia kiishe.",
+  "reseller.advertising.available": "Inapatikana",
+  "reseller.advertising.availableHint":
+    "Imehamishiwa salio lako la pochi linaloweza kutolewa.",
+  "reseller.advertising.reversed": "Imerejeshwa",
+  "reseller.advertising.reversedHint":
+    "Imerudishwa baada ya mtangazaji kurejeshewa fedha.",
+  "reseller.advertising.count": "Kamisheni",
+  "reseller.advertising.countHint": "Jumla ya kumbukumbu za kamisheni.",
+  "reseller.advertising.walletHint":
+    "Kamisheni iliyotolewa ni sehemu ya salio lako la kawaida la pochi.",
+  "reseller.advertising.walletLink": "Fungua pochi",
+  "reseller.advertising.referralsTitle": "Kampeni zilizorufiwa",
+  "reseller.advertising.noReferrals":
+    "Hakuna kampeni iliyotumia msimbo wako bado.",
+  "reseller.advertising.commissionsTitle": "Historia ya kamisheni",
+  "reseller.advertising.noCommissions": "Hakuna kamisheni iliyorekodiwa bado.",
+  "reseller.advertising.yes": "Imelipwa",
+  "reseller.advertising.no": "Haijalipwa",
+  "reseller.advertising.none": "Hakuna",
+  "reseller.advertising.col.campaign": "Kampeni",
+  "reseller.advertising.col.advertiser": "Mtangazaji",
+  "reseller.advertising.col.status": "Hali",
+  "reseller.advertising.col.paid": "Malipo",
+  "reseller.advertising.col.commission": "Kamisheni",
+  "reseller.advertising.col.state": "Hali",
 };
 
 export const resellerScreensCatalog = { en: resellerScreensEn, sw: resellerScreensSw };

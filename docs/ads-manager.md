@@ -404,13 +404,29 @@ period is a later refinement.
   media asset; only images no campaign references are ever pruned, so a live
   creative's picture cannot be swept out from under it.
 
+## Implemented: partner self-service dashboard (Phase Two, slice 17)
+
+- A partner is a reseller with an advertising referral code; their normal
+  reseller dashboard now has **Advertising referrals**, scoped by the reseller
+  id from the session, never by a query parameter.
+- The page shows the partner's own code (with copy), held / available / reversed
+  commission totals, every referred campaign with its advertiser, status,
+  payment position and commission state, and the commission history.
+- Released commission is already part of the partner's normal withdrawable
+  wallet balance, so the page links to the wallet instead of offering a second
+  payout path.
+- A partner without a code sees the empty state asking Advo to assign one; no
+  referral or commission data exists behind another business's account.
+- Admin → Partner commissions remains the desk that assigns codes and rules and
+  sees every partner; this page is the partner's own read-only view.
+
 ## Next slices (in order)
 
 1. **Promotion lead conversion for Events/Holidays/Jobs** — conversion today
    creates banner campaigns from guest leads; the other channels can reuse the
    same path.
-2. **Partner self-service dashboard** — partners can see commissions in Admin;
-   a scoped partner view would show their own referrals and payouts.
-3. **Advertiser creative editing after rejection** — a rejected booking can be
+2. **Advertiser creative editing after rejection** — a rejected booking can be
   resubmitted, but the creative fields are not editable yet; this would let the
   advertiser fix the note's issue and resubmit in place.
+3. **Partner payout statement** — the partner view links to the wallet today;
+  a monthly statement would show commission releases and withdrawals together.

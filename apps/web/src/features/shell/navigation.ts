@@ -90,6 +90,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/support": HelpCircle,
   "/reseller": LayoutDashboard,
   "/reseller/subscription": CreditCard,
+  "/reseller/advertising": HandCoins,
   "/reseller/sites": Wifi,
   "/reseller/devices": Router,
   "/reseller/packages": Package,
@@ -216,6 +217,7 @@ export const SECTIONS: Record<Role, NavSection[]> = {
       // Subscription sits directly under Payments so everything the reseller
       // owes or is owed reads as one block instead of being split in two.
       item("/reseller/subscription", "nav.subscription"),
+      item("/reseller/advertising", "nav.advertisingReferrals"),
       item("/reseller/wallet", "nav.withdraw"),
     ]),
     section("help", "nav.group.help", [item("/reseller/support", "nav.support")]),

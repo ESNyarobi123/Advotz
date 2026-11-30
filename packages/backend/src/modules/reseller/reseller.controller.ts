@@ -73,6 +73,7 @@ import {
   renameVoucherGroup,
 } from "../catalog/vouchers.service.js";
 import { accountHistory, walletSummary } from "../ledger/ledger.service.js";
+import { partnerCommissionDashboard } from "../ads/ad-partner-commissions.service.js";
 import {
   archiveSite,
   createDeviceWifi,
@@ -180,6 +181,12 @@ export class ResellerController {
       resellerId,
       await optionalSiteId(resellerId, siteId),
     );
+  }
+
+  /** The partner's own advertising referrals and commission. */
+  @Get("advertising")
+  advertising(@CurrentUser() a: RequestActor) {
+    return partnerCommissionDashboard(requireResellerId(a));
   }
 
   // ── Subscription ──

@@ -10,6 +10,7 @@ import {
   adPartnerCommissionSummary,
   createAdPartnerPolicy,
   listAdPartnerCommissions,
+  partnerCommissionDashboard,
   releaseDueAdPartnerCommissions,
   resolveAdPartnerCode,
   setAdPartnerCode,
@@ -318,5 +319,34 @@ describe("advertising partner commissions", () => {
     const rows = await listAdPartnerCommissions({ days: 30 });
     expect(rows.length).toBe(3);
     expect(rows[0]?.partnerName).toBeTruthy();
+  });
+
+  it("shows each partner only their own code, referrals and totals", async () => {
+    const b = await partnerCommissionDashboard(partnerBId);
+    expect(b.partner.code).toBe("MBEZI-AD");
+    expect(b.totals).toMatchObject({
+      pendingTzs: "3000",
+      availableTzs: "3000",
+      reversedTzs: "0",
+      commissionCount: 2,
+    });
+    expect(b.referrals).toHaveLength(2);
+    expect(
+      b.referrals.every((row) => row.commissionState !== null),
+    ).toBe(true);
+    expect(b.commissions.every((row) => row.partnerResellerId === partnerBId)).toBe(
+      true,
+    );
+
+    const a = await partnerCommissionDashboard(partnerAId);
+    expect(a.partner.code).toBeNull();
+    expect(a.totals).toMatchObject({
+      pendingTzs: "0",
+      availableTzs: "0",
+      reversedTzs: "6000",
+      commissionCount: 1,
+    });
+    expect(a.referrals.map((row) => row.campaignId)).toEqual([campaignAId]);
+    expect(a.commissions[0]?.partnerResellerId).toBe(partnerAId);
   });
 });

@@ -6,6 +6,7 @@ import type {
   AdPartnerPolicyUpdate,
   AdPartnerPolicyView,
   AdPartnerSummary,
+  PartnerDashboard,
 } from "@advo/contracts";
 import { prisma, type Prisma } from "@advo/db";
 import { audit } from "../../common/events.js";
@@ -664,5 +665,84 @@ export async function adPartnerCommissionSummary(
     reversedTzs: sum("REVERSED"),
     count: totals.reduce((total, row) => total + row._count._all, 0),
     partners: partners.length,
+  };
+}
+
+/**
+ * One partner's own view: their code, what was referred, and what it earned.
+ *
+ * Scoped by the reseller id from the authenticated session, never from a query,
+ * so a partner cannot read another partner's referrals or commission.
+ */
+export async function partnerCommissionDashboard(
+  resellerId: string,
+): Promise<PartnerDashboard> {
+  const reseller = await prisma.reseller.findUnique({
+    where: { id: resellerId },
+    select: { id: true, businessName: true, adPartnerCode: true },
+  });
+  if (!reseller) notFound("Reseller not found");
+
+  const [totals, commissions, campaigns] = await Promise.all([
+    prisma.adPartnerCommission.groupBy({
+      by: ["state"],
+      where: { partnerResellerId: resellerId },
+      _count: { _all: true },
+      _sum: { amountTzs: true },
+    }),
+    prisma.adPartnerCommission.findMany({
+      where: { partnerResellerId: resellerId },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      include: commissionInclude,
+    }),
+    prisma.adCampaign.findMany({
+      where: { partnerResellerId: resellerId },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      include: {
+        advertiser: { select: { name: true } },
+        payments: { select: { state: true } },
+        partnerCommissions: {
+          where: { partnerResellerId: resellerId },
+          select: { amountTzs: true, state: true },
+        },
+      },
+    }),
+  ]);
+
+  const sum = (state: AdPartnerCommissionState) =>
+    (totals.find((row) => row.state === state)?._sum.amountTzs ?? 0n).toString();
+
+  return {
+    partner: {
+      resellerId: reseller.id,
+      businessName: reseller.businessName,
+      code: reseller.adPartnerCode,
+    },
+    totals: {
+      pendingTzs: sum("PENDING_HOLD"),
+      availableTzs: sum("AVAILABLE"),
+      reversedTzs: sum("REVERSED"),
+      commissionCount: totals.reduce(
+        (total, row) => total + row._count._all,
+        0,
+      ),
+    },
+    referrals: campaigns.map((campaign) => {
+      const commission = campaign.partnerCommissions[0];
+      return {
+        campaignId: campaign.id,
+        name: campaign.name,
+        advertiserName: campaign.advertiser?.name ?? "Advo house",
+        status: campaign.status,
+        startsAt: campaign.startsAt?.toISOString() ?? null,
+        endsAt: campaign.endsAt?.toISOString() ?? null,
+        paid: campaign.payments.some((payment) => payment.state === "CONFIRMED"),
+        commissionTzs: commission?.amountTzs.toString() ?? "0",
+        commissionState: commission?.state ?? null,
+      };
+    }),
+    commissions: commissions.map(commissionView),
   };
 }
