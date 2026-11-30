@@ -5,6 +5,7 @@ import type {
   AdvertiserBookingInput,
   AdvertiserBookingQuote,
   AdvertiserCampaignView,
+  AdvertiserCreativeInput,
   AdvertiserDashboard,
   AdvertiserHotspotView,
   AdvertiserProductView,
@@ -407,6 +408,58 @@ export async function submitAdvertiserCampaign(
     });
     return updated;
   });
+  return campaignWithPerformance(row, undefined);
+}
+
+/**
+ * Corrects the creative of a draft that has not been approved.
+ *
+ * This is the loop a rejection is meant to close: the advertiser fixes what the
+ * review note names and resubmits the same campaign. A campaign under review or
+ * already approved is refused, so a reviewer's decision never applies to
+ * content they did not see.
+ */
+export async function updateAdvertiserCreative(
+  userId: string,
+  campaignId: string,
+  input: AdvertiserCreativeInput,
+): Promise<AdvertiserCampaignView> {
+  const { advertiser, campaign } = await ownedCampaign(userId, campaignId);
+  if (campaign.status !== "DRAFT") {
+    badRequest("A campaign that has left draft cannot have its creative changed");
+  }
+  if (campaign.reviewState === "PENDING_REVIEW") {
+    badRequest(
+      "This campaign is with Advo for review; wait for the decision before changing it",
+    );
+  }
+  if (campaign.reviewState === "APPROVED") {
+    badRequest(
+      "An approved campaign cannot be changed; create a new booking instead",
+    );
+  }
+  await assertAdvertiserImage(advertiser.id, input.creative.imageUrl);
+
+  const row = await prisma.$transaction(async (tx) => {
+    const updated = await tx.adCampaign.update({
+      where: { id: campaignId },
+      data: { creative: input.creative },
+      include: campaignIncludes,
+    });
+    await audit(tx, {
+      actorUserId: userId,
+      action: "ad_campaign.creative_updated",
+      targetType: "AdCampaign",
+      targetId: campaignId,
+      metadata: {
+        name: updated.name,
+        reviewState: updated.reviewState,
+        title: input.creative.title,
+      },
+    });
+    return updated;
+  });
+  bumpCampaignGeneration();
   return campaignWithPerformance(row, undefined);
 }
 

@@ -439,10 +439,21 @@ period is a later refinement.
 - `PROMOTION_PACKAGE_DAYS` is the single package-to-duration mapping, so the
   lead form, the conversion and the seeded catalogue rates cannot drift apart.
 
+## Implemented: creative edits after rejection (Phase Two, slice 19)
+
+- A draft the advertiser has not sent yet, or one Advo rejected, can have its
+  creative corrected from the campaign card (**Edit creative**): business,
+  headline, copy, theme, call to action, phone, link and image.
+- `PUT /advertiser/campaigns/:id/creative` refuses a campaign that is with
+  review or already approved, and one that has left draft, so a reviewer's
+  decision never applies to content they did not see.
+- The rejection note stays on screen while the advertiser edits, and stays on
+  the campaign until resubmission; submitting again is the existing path and
+  clears the note. No second campaign is created.
+- The image rule is unchanged: an edit may only use a `CAMPAIGN_CREATIVE` asset
+  uploaded by that advertiser, and every edit is audited.
+
 ## Next slices (in order)
 
-1. **Advertiser creative editing after rejection** — a rejected booking can be
-   resubmitted, but the creative fields are not editable yet; this would let the
-   advertiser fix the note's issue and resubmit in place.
-2. **Partner payout statement** — the partner view links to the wallet today;
+1. **Partner payout statement** — the partner view links to the wallet today;
   a monthly statement would show commission releases and withdrawals together.

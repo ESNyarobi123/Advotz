@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from "@nestjs/common";
@@ -11,6 +12,7 @@ import {
   adAnalyticsQuerySchema,
   adMobilePaymentInputSchema,
   advertiserBookingInputSchema,
+  advertiserCreativeInputSchema,
   advertiserQuoteInputSchema,
   UserRole,
   uuidSchema,
@@ -36,6 +38,7 @@ import {
   renewAdvertiserCampaign,
   startAdvertiserMobilePayment,
   submitAdvertiserCampaign,
+  updateAdvertiserCreative,
 } from "./advertiser.service.js";
 
 const id = (value: string) => parse(uuidSchema, value);
@@ -114,6 +117,20 @@ export class AdvertiserController {
   @Post("campaigns/:id/renew")
   renew(@CurrentUser() actor: RequestActor, @Param("id") campaignId: string) {
     return renewAdvertiserCampaign(actor.id, id(campaignId));
+  }
+
+  /** Fix a draft's creative after a rejection, then resubmit it. */
+  @Put("campaigns/:id/creative")
+  updateCreative(
+    @CurrentUser() actor: RequestActor,
+    @Param("id") campaignId: string,
+    @Body() body: unknown,
+  ) {
+    return updateAdvertiserCreative(
+      actor.id,
+      id(campaignId),
+      parse(advertiserCreativeInputSchema, body),
+    );
   }
 
   @Post("campaigns/:id/submit")

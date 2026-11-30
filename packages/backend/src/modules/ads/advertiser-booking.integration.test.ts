@@ -15,6 +15,7 @@ import {
   advertiserProducts,
   createAdvertiserCampaign,
   submitAdvertiserCampaign,
+  updateAdvertiserCreative,
 } from "./advertiser.service.js";
 
 const auth = new AuthService();
@@ -322,5 +323,107 @@ describe("advertiser self-service booking", () => {
     const span =
       new Date(active.endsAt!).getTime() - new Date(active.startsAt!).getTime();
     expect(span).toBe(30 * DAY);
+  });
+});
+
+describe("advertiser creative edits after rejection", () => {
+  it("corrects a rejected booking and resubmits the same campaign", async () => {
+    const draft = await createAdvertiserCampaign(advertiserUserId, {
+      name: "Editable draft",
+      productKey: "promo-basic",
+      durationDays: 7,
+      premium: false,
+      creative,
+      hotspotIds: [],
+      voucherCode: null,
+    });
+    await submitAdvertiserCampaign(advertiserUserId, draft.id);
+    await reviewCampaign(adminId, draft.id, {
+      decision: "reject",
+      note: "The headline does not say what is on offer",
+    });
+
+    const edited = await updateAdvertiserCreative(advertiserUserId, draft.id, {
+      creative: { ...creative, title: "Breakfast offer, clearly" },
+    });
+    expect(edited.creative.title).toBe("Breakfast offer, clearly");
+    expect(edited.creative.description).toBe(creative.description);
+    expect(edited.reviewState).toBe("REJECTED");
+    expect(edited.reviewNote).toBe("The headline does not say what is on offer");
+    expect(edited.name).toBe("Editable draft");
+
+    const resubmitted = await submitAdvertiserCampaign(
+      advertiserUserId,
+      draft.id,
+    );
+    expect(resubmitted.reviewState).toBe("PENDING_REVIEW");
+    expect(resubmitted.reviewNote).toBeNull();
+
+    const stored = await prisma.adCampaign.findUniqueOrThrow({
+      where: { id: draft.id },
+    });
+    expect((stored.creative as { title: string }).title).toBe(
+      "Breakfast offer, clearly",
+    );
+    expect(await prisma.adCampaign.count({ where: { advertiserId } })).toBe(4);
+  });
+
+  it("refuses edits while the campaign is with review or already approved", async () => {
+    const pending = await prisma.adCampaign.findFirstOrThrow({
+      where: { advertiserId, name: "Editable draft" },
+    });
+    expect(pending.reviewState).toBe("PENDING_REVIEW");
+    await expect(
+      updateAdvertiserCreative(advertiserUserId, pending.id, {
+        creative: { ...creative, title: "Changed mid-review" },
+      }),
+    ).rejects.toThrow(/wait for the decision/);
+
+    await reviewCampaign(adminId, pending.id, {
+      decision: "approve",
+      note: null,
+    });
+    await expect(
+      updateAdvertiserCreative(advertiserUserId, pending.id, {
+        creative: { ...creative, title: "Changed after approval" },
+      }),
+    ).rejects.toThrow(/approved campaign cannot be changed/);
+  });
+
+  it("refuses edits once the campaign has left draft", async () => {
+    const active = await prisma.adCampaign.findFirstOrThrow({
+      where: { advertiserId, name: "Kimara breakfast" },
+    });
+    expect(active.status).toBe("ACTIVE");
+    await expect(
+      updateAdvertiserCreative(advertiserUserId, active.id, {
+        creative: { ...creative, title: "Changed after activation" },
+      }),
+    ).rejects.toThrow(/left draft/);
+  });
+
+  it("still accepts only an uploaded creative image", async () => {
+    const draft = await createAdvertiserCampaign(advertiserUserId, {
+      name: "Image edit draft",
+      productKey: "promo-basic",
+      durationDays: 7,
+      premium: false,
+      creative,
+      hotspotIds: [],
+      voucherCode: null,
+    });
+    await expect(
+      updateAdvertiserCreative(advertiserUserId, draft.id, {
+        creative: {
+          ...creative,
+          imageUrl: "https://example.com/unreviewed.png",
+        },
+      }),
+    ).rejects.toThrow(/Upload the creative image/);
+    expect(
+      (
+        await prisma.adCampaign.findUniqueOrThrow({ where: { id: draft.id } })
+      ).creative,
+    ).not.toMatchObject({ imageUrl: "https://example.com/unreviewed.png" });
   });
 });

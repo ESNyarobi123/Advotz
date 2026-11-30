@@ -106,6 +106,18 @@ export type AdvertiserBookingInput = z.infer<
   typeof advertiserBookingInputSchema
 >;
 
+/**
+ * A draft that has not been approved yet may have its creative corrected — in
+ * particular after a rejection, so the advertiser can answer the review note
+ * and resubmit without creating a second booking.
+ */
+export const advertiserCreativeInputSchema = z
+  .object({ creative: adCreativeSchema })
+  .strict();
+export type AdvertiserCreativeInput = z.infer<
+  typeof advertiserCreativeInputSchema
+>;
+
 export type AdvertiserProductView = {
   key: string;
   name: string;

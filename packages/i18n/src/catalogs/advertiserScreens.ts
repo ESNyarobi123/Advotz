@@ -114,6 +114,13 @@ export const advertiserScreensEn = {
   "advertiser.dashboard.submitReview": "Submit for review",
   "advertiser.dashboard.reviewPending": "Waiting for Advo review.",
   "advertiser.dashboard.rejectedNote": "Advo rejected this draft: {note}",
+  "advertiser.dashboard.editCreative": "Edit creative",
+  "advertiser.dashboard.editCreativeTitle": "Edit {name}",
+  "advertiser.dashboard.editCreativeHint":
+    "Fix what the review note points at, save, then resubmit the same campaign.",
+  "advertiser.dashboard.saveCreative": "Save changes",
+  "advertiser.dashboard.savingCreative": "Saving…",
+  "advertiser.dashboard.creativeSaved": "{name} updated. Resubmit it for review.",
   "advertiser.dashboard.approvedPaid":
     "Approved and paid. Advo will activate it.",
   "advertiser.dashboard.payNow": "Pay now",
@@ -266,6 +273,14 @@ export const advertiserScreensSw: Record<AdvertiserScreensEn, string> = {
   "advertiser.dashboard.submitReview": "Wasilisha kwa ukaguzi",
   "advertiser.dashboard.reviewPending": "Inasubiri ukaguzi wa Advo.",
   "advertiser.dashboard.rejectedNote": "Advo ilikataa rasimu hii: {note}",
+  "advertiser.dashboard.editCreative": "Badilisha ubunifu",
+  "advertiser.dashboard.editCreativeTitle": "Badilisha {name}",
+  "advertiser.dashboard.editCreativeHint":
+    "Rekebisha kile kilichotajwa kwenye maoni ya ukaguzi, hifadhi, kisha wasilisha tena kampeni hiyo hiyo.",
+  "advertiser.dashboard.saveCreative": "Hifadhi mabadiliko",
+  "advertiser.dashboard.savingCreative": "Inahifadhi…",
+  "advertiser.dashboard.creativeSaved":
+    "{name} imesasishwa. Iwasilishe tena kwa ukaguzi.",
   "advertiser.dashboard.approvedPaid":
     "Imeidhinishwa na kulipwa. Advo itaiwezesha.",
   "advertiser.dashboard.payNow": "Lipa sasa",

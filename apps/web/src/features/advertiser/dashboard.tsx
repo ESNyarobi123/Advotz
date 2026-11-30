@@ -22,6 +22,7 @@ import {
   Eye,
   Megaphone,
   MousePointerClick,
+  Pencil,
   Plus,
   RefreshCw,
   Wallet,
@@ -111,6 +112,9 @@ export function AdvertiserDashboardScreen() {
     null,
   );
   const [payTarget, setPayTarget] = useState<AdvertiserCampaignView | null>(
+    null,
+  );
+  const [editTarget, setEditTarget] = useState<AdvertiserCampaignView | null>(
     null,
   );
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -282,6 +286,7 @@ export function AdvertiserDashboardScreen() {
                     <AdvertiserCampaignCard
                       campaign={campaign}
                       key={campaign.id}
+                      onEdit={setEditTarget}
                       onPay={setPayTarget}
                       onRenew={setRenewTarget}
                       onSubmitted={async (message) => {
@@ -293,6 +298,16 @@ export function AdvertiserDashboardScreen() {
                 </div>
               )}
             </Card>
+
+            <CreativeEditModal
+              campaign={editTarget}
+              onClose={() => setEditTarget(null)}
+              onSaved={async (message) => {
+                setEditTarget(null);
+                setFlash(message);
+                await dashboard.reload();
+              }}
+            />
 
             <RenewalModal
               campaign={renewTarget}
@@ -331,11 +346,13 @@ export function AdvertiserDashboardScreen() {
 
 function AdvertiserCampaignCard({
   campaign,
+  onEdit,
   onRenew,
   onPay,
   onSubmitted,
 }: {
   campaign: AdvertiserCampaignView;
+  onEdit: (campaign: AdvertiserCampaignView) => void;
   onRenew: (campaign: AdvertiserCampaignView) => void;
   onPay: (campaign: AdvertiserCampaignView) => void;
   onSubmitted: (message: string) => Promise<void> | void;
@@ -446,6 +463,20 @@ function AdvertiserCampaignCard({
           campaign.reviewState === "REJECTED") ? (
           <Button
             isDisabled={submitting}
+            onPress={() => onEdit(campaign)}
+            size="sm"
+            type="button"
+            variant="secondary"
+          >
+            <Pencil className="size-3.5" />
+            {t("advertiser.dashboard.editCreative")}
+          </Button>
+        ) : null}
+        {campaign.status === "DRAFT" &&
+        (campaign.reviewState === "NOT_SUBMITTED" ||
+          campaign.reviewState === "REJECTED") ? (
+          <Button
+            isDisabled={submitting}
             onPress={() => void submit()}
             size="sm"
             type="button"
@@ -481,6 +512,206 @@ function AdvertiserCampaignCard({
         ) : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * Corrects a draft's creative in place, so a rejected booking can answer the
+ * review note and resubmit without starting a second campaign.
+ */
+function CreativeEditModal({
+  campaign,
+  onClose,
+  onSaved,
+}: {
+  campaign: AdvertiserCampaignView | null;
+  onClose: () => void;
+  onSaved: (message: string) => Promise<void> | void;
+}) {
+  const { t } = useI18n();
+  const overlay = useOverlayState({
+    isOpen: campaign !== null,
+    onOpenChange: (next) => (!next ? onClose() : undefined),
+  });
+  const [business, setBusiness] = useState("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [cta, setCta] = useState("");
+  const [theme, setTheme] = useState<AdTheme>("cafe");
+  const [phone, setPhone] = useState("");
+  const [url, setUrl] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!campaign) return;
+    const creative = campaign.creative;
+    setBusiness(creative.business);
+    setTitle(creative.title);
+    setDescription(creative.description || "");
+    setCta(creative.cta || "");
+    setTheme(creative.theme || "cafe");
+    setPhone(creative.phone ?? "");
+    setUrl(creative.url ?? "");
+    setImageUrl(creative.imageUrl ?? "");
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campaign?.id]);
+
+  async function save() {
+    if (!campaign) return;
+    if (business.trim().length < 1 || title.trim().length < 1) {
+      setError(t("advertiser.booking.errorFields"));
+      return;
+    }
+    setPending(true);
+    setError(null);
+    try {
+      const creative = {
+        business: business.trim(),
+        title: title.trim(),
+        description: description.trim(),
+        cta: cta.trim() || "Learn more",
+        theme,
+        ...(phone.trim() ? { phone: phone.trim() } : {}),
+        ...(url.trim() ? { url: url.trim() } : {}),
+        ...(imageUrl.trim() ? { imageUrl: imageUrl.trim() } : {}),
+      };
+      await api.put(`/advertiser/campaigns/${campaign.id}/creative`, {
+        creative,
+      });
+      await onSaved(
+        t("advertiser.dashboard.creativeSaved", { name: campaign.name }),
+      );
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Modal.Root state={overlay}>
+      <Modal.Backdrop>
+        <Modal.Container size="lg">
+          <Modal.Dialog className="bg-white">
+            <Modal.Header>
+              <Modal.Heading className="text-base font-black text-advo-text">
+                {t("advertiser.dashboard.editCreativeTitle")}
+              </Modal.Heading>
+              <p className="mt-1 text-xs text-advo-muted">
+                {t("advertiser.dashboard.editCreativeHint")}
+              </p>
+            </Modal.Header>
+            <Modal.Body>
+              {campaign?.reviewState === "REJECTED" && campaign.reviewNote ? (
+                <div className="mb-3">
+                  <Notice tone="danger">
+                    {t("advertiser.dashboard.rejectedNote", {
+                      note: campaign.reviewNote,
+                    })}
+                  </Notice>
+                </div>
+              ) : null}
+              {error ? <Notice tone="danger">{error}</Notice> : null}
+
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field
+                    label={t("advertiser.booking.business")}
+                    name="editBusiness"
+                    onChange={(e) => setBusiness(e.target.value)}
+                    value={business}
+                  />
+                  <Field
+                    label={t("advertiser.booking.headline")}
+                    name="editHeadline"
+                    onChange={(e) => setTitle(e.target.value)}
+                    value={title}
+                  />
+                </div>
+
+                <label className="block">
+                  <span className="text-xs font-bold text-advo-text">
+                    {t("advertiser.booking.copy")}
+                  </span>
+                  <textarea
+                    className="mt-1.5 min-h-20 w-full rounded-xl border border-advo-border bg-white px-3 py-2 text-sm"
+                    maxLength={240}
+                    onChange={(e) => setDescription(e.target.value)}
+                    value={description}
+                  />
+                </label>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <SelectField
+                    label={t("advertiser.booking.theme")}
+                    name="editTheme"
+                    onChange={(e) => setTheme(e.target.value as AdTheme)}
+                    options={AD_THEMES.map((option) => ({
+                      value: option,
+                      label: t(THEME_KEY[option]),
+                    }))}
+                    value={theme}
+                  />
+                  <Field
+                    label={t("advertiser.booking.cta")}
+                    name="editCta"
+                    onChange={(e) => setCta(e.target.value)}
+                    placeholder="Learn more"
+                    value={cta}
+                  />
+                  <Field
+                    label={t("advertiser.booking.phone")}
+                    name="editPhone"
+                    onChange={(e) => setPhone(e.target.value)}
+                    value={phone}
+                  />
+                  <Field
+                    label={t("advertiser.booking.url")}
+                    name="editUrl"
+                    onChange={(e) => setUrl(e.target.value)}
+                    placeholder="https://"
+                    value={url}
+                  />
+                </div>
+
+                <CreativeUploader
+                  allowUrl={false}
+                  copyKey="admin.campaigns.form.image"
+                  endpoint="/advertiser/media/creative"
+                  imageFit="cover"
+                  label={t("advertiser.booking.image")}
+                  onChangeUrl={setImageUrl}
+                  onClear={() => setImageUrl("")}
+                  onUploaded={(asset) => setImageUrl(asset.url)}
+                  thumbClassName="h-16 w-28"
+                  value={imageUrl}
+                />
+
+                <div className="flex items-center justify-end gap-2">
+                  <Button isDisabled={pending} onPress={onClose} type="button" variant="ghost">
+                    {t("advertiser.dashboard.close")}
+                  </Button>
+                  <Button
+                    isDisabled={pending}
+                    onPress={() => void save()}
+                    type="button"
+                    variant="primary"
+                  >
+                    {pending
+                      ? t("advertiser.dashboard.savingCreative")
+                      : t("advertiser.dashboard.saveCreative")}
+                  </Button>
+                </div>
+              </div>
+            </Modal.Body>
+            <Modal.CloseTrigger aria-label={t("advertiser.dashboard.close")} />
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal.Root>
   );
 }
 
