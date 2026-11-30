@@ -85,6 +85,8 @@ type ImageUploaderProps = {
   imageFit: "contain" | "cover";
   copy: ImageUploaderCopy;
   disabled?: boolean;
+  /** Hide the "already hosted elsewhere" fallback when only uploads are accepted. */
+  allowUrl?: boolean;
   onUploaded: (asset: UploadedImage) => void;
   onChangeUrl: (url: string) => void;
   onClear: () => void;
@@ -114,6 +116,7 @@ export function ImageUploader({
   imageFit,
   copy,
   disabled,
+  allowUrl = true,
   onUploaded,
   onChangeUrl,
   onClear,
@@ -313,32 +316,34 @@ export function ImageUploader({
       </p>
 
       {/* ── Fallback: an image already hosted elsewhere ── */}
-      <div className="border-t border-[var(--advo-border)] pt-3">
-        <button
-          className="flex items-center gap-1.5 text-[11px] font-bold text-advo-blue hover:underline"
-          onClick={() => setShowUrlField((open) => !open)}
-          type="button"
-        >
-          <Link2 className="size-3.5" />
-          {copy.urlFallback}
-        </button>
-        {showUrlField ? (
-          <input
-            className="mt-2 w-full rounded-field border border-advo-border bg-advo-page px-3.5 py-2.5 text-xs font-medium text-advo-text placeholder:text-advo-muted focus:border-advo-blue focus:bg-white focus:outline-none"
-            disabled={disabled}
-            onChange={(event) => {
-              // Clearing an upload's result keeps the panel from claiming a saving
-              // for an image that is no longer the one in play.
-              setResult(null);
-              setPhase("idle");
-              onChangeUrl(event.target.value);
-            }}
-            placeholder="https://…"
-            type="url"
-            value={value.startsWith("blob:") ? "" : value}
-          />
-        ) : null}
-      </div>
+      {allowUrl ? (
+        <div className="border-t border-[var(--advo-border)] pt-3">
+          <button
+            className="flex items-center gap-1.5 text-[11px] font-bold text-advo-blue hover:underline"
+            onClick={() => setShowUrlField((open) => !open)}
+            type="button"
+          >
+            <Link2 className="size-3.5" />
+            {copy.urlFallback}
+          </button>
+          {showUrlField ? (
+            <input
+              className="mt-2 w-full rounded-field border border-advo-border bg-advo-page px-3.5 py-2.5 text-xs font-medium text-advo-text placeholder:text-advo-muted focus:border-advo-blue focus:bg-white focus:outline-none"
+              disabled={disabled}
+              onChange={(event) => {
+                // Clearing an upload's result keeps the panel from claiming a saving
+                // for an image that is no longer the one in play.
+                setResult(null);
+                setPhase("idle");
+                onChangeUrl(event.target.value);
+              }}
+              placeholder="https://…"
+              type="url"
+              value={value.startsWith("blob:") ? "" : value}
+            />
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

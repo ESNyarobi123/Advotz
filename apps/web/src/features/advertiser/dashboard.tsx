@@ -32,6 +32,7 @@ import {
   ResourceView,
   SelectField,
 } from "@/features/common/components";
+import { CreativeUploader } from "@/features/common/creative-uploader";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
@@ -958,6 +959,7 @@ function BookingModal({
   const [theme, setTheme] = useState<AdTheme>("cafe");
   const [phone, setPhone] = useState(advertiser.phone ?? "");
   const [url, setUrl] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [hotspotIds, setHotspotIds] = useState<string[]>([]);
   const [quote, setQuote] = useState<AdvertiserBookingQuote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -979,6 +981,7 @@ function BookingModal({
     setCta("");
     setTheme("cafe");
     setUrl("");
+    setImageUrl("");
   }, [open]);
 
   useEffect(() => {
@@ -1046,6 +1049,7 @@ function BookingModal({
         theme,
         ...(phone.trim() ? { phone: phone.trim() } : {}),
         ...(url.trim() ? { url: url.trim() } : {}),
+        ...(imageUrl.trim() ? { imageUrl: imageUrl.trim() } : {}),
       };
       const row = await api.post<AdvertiserCampaignView>(
         "/advertiser/campaigns",
@@ -1233,6 +1237,19 @@ function BookingModal({
                       value={url}
                     />
                   </div>
+
+                  <CreativeUploader
+                    allowUrl={false}
+                    copyKey="admin.campaigns.form.image"
+                    endpoint="/advertiser/media/creative"
+                    imageFit="cover"
+                    label={t("advertiser.booking.image")}
+                    onChangeUrl={setImageUrl}
+                    onClear={() => setImageUrl("")}
+                    onUploaded={(asset) => setImageUrl(asset.url)}
+                    thumbClassName="h-16 w-28"
+                    value={imageUrl}
+                  />
 
                   <div>
                     <p className="text-xs font-bold text-advo-text">

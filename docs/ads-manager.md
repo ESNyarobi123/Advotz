@@ -387,12 +387,30 @@ period is a later refinement.
   reviewer can approve work without being able to record payments or change
   prices.
 
+## Implemented: advertiser creative uploads (Phase Two, slice 16)
+
+- `POST /advertiser/media/creative` accepts a raw `image/*` body and stores it
+  as `CAMPAIGN_CREATIVE` owned by the advertiser, using the same optimiser,
+  WebP output and orphan pruning as an admin creative (1600 px / quality 90).
+- The booking dialog now has a creative image field that only accepts an upload:
+  the "paste a hosted URL" fallback is hidden, because a pasted URL could change
+  after approval and would render content nobody reviewed.
+- `POST /advertiser/campaigns` verifies that any `creative.imageUrl` names a
+  `CAMPAIGN_CREATIVE` asset owned by that advertiser. An external URL or another
+  business's asset is refused, even if it is a valid media address.
+- Admin-authored campaigns and renewals are unaffected: they may keep using a
+  platform-owned creative already approved, and renewals clone it.
+- Uploads are rate-limited per advertiser account and audited like every other
+  media asset; only images no campaign references are ever pruned, so a live
+  creative's picture cannot be swept out from under it.
+
 ## Next slices (in order)
 
-1. **Advertiser creative uploads** — bookings use text and links today; an
-   advertiser-owned image upload would complete the creative surface.
-2. **Promotion lead conversion for Events/Holidays/Jobs** — conversion today
+1. **Promotion lead conversion for Events/Holidays/Jobs** — conversion today
    creates banner campaigns from guest leads; the other channels can reuse the
    same path.
-3. **Partner self-service dashboard** — partners can see commissions in Admin;
+2. **Partner self-service dashboard** — partners can see commissions in Admin;
    a scoped partner view would show their own referrals and payouts.
+3. **Advertiser creative editing after rejection** — a rejected booking can be
+  resubmitted, but the creative fields are not editable yet; this would let the
+  advertiser fix the note's issue and resubmit in place.

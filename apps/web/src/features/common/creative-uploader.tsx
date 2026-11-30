@@ -31,6 +31,8 @@ export type CreativeUploaderProps = {
   imageFit: "contain" | "cover";
   thumbClassName: string;
   disabled?: boolean;
+  /** Hide the pasted-URL fallback when the surface accepts only uploaded files. */
+  allowUrl?: boolean;
   onUploaded: (asset: UploadedImage) => void;
   onChangeUrl: (url: string) => void;
   onClear: () => void;
@@ -44,6 +46,7 @@ export function CreativeUploader({
   imageFit,
   thumbClassName,
   disabled,
+  allowUrl,
   onUploaded,
   onChangeUrl,
   onClear,
@@ -79,6 +82,7 @@ export function CreativeUploader({
           dimension: ({ width, height }) =>
             t("reseller.portal.branding.logoDimension", { width, height }),
         }}
+        allowUrl={allowUrl}
         disabled={disabled}
         endpoint={endpoint}
         imageFit={imageFit}

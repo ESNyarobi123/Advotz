@@ -450,6 +450,37 @@ export async function checkAdvertiserPaymentAttempt(
 
 /* ───────────────────────────── Self-service booking ───────────────────────────── */
 
+/**
+ * A self-service booking may only use a creative image this advertiser uploaded.
+ *
+ * A pasted external URL would let a booking render content nobody reviewed and
+ * could change after approval, so it is refused; the advertiser uploads the file
+ * and the stored asset is what the portal serves.
+ */
+async function assertAdvertiserImage(
+  advertiserId: string,
+  imageUrl: string | undefined,
+) {
+  const url = imageUrl?.trim();
+  if (!url) return;
+  const match = /\/api\/v1\/media\/([0-9a-f-]{36})$/i.exec(url);
+  if (!match) {
+    badRequest("Upload the creative image from your advertiser account");
+  }
+  const asset = await prisma.mediaAsset.findFirst({
+    where: {
+      id: match[1],
+      kind: "CAMPAIGN_CREATIVE",
+      ownerType: "ADVERTISER",
+      ownerId: advertiserId,
+    },
+    select: { id: true },
+  });
+  if (!asset) {
+    badRequest("That creative image does not belong to your account");
+  }
+}
+
 const EXPLORE_CHANNELS = new Set(["PROMOTIONS", "EVENTS", "HOLIDAYS", "JOBS"]);
 
 export async function advertiserProducts(): Promise<AdvertiserProductView[]> {
@@ -553,6 +584,7 @@ export async function createAdvertiserCampaign(
   input: AdvertiserBookingInput,
 ): Promise<AdvertiserCampaignView> {
   const advertiser = await advertiserFor(userId);
+  await assertAdvertiserImage(advertiser.id, input.creative.imageUrl);
 
   const product = await prisma.adProduct.findUnique({
     where: { key: input.productKey },

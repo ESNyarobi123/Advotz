@@ -8,6 +8,7 @@ import {
 } from "../subscriptions/campaigns.service.js";
 import { createAdProduct } from "./pricing.service.js";
 import { recordCampaignPayment } from "./campaign-payments.service.js";
+import { uploadAdvertiserCreative } from "../media/media.service.js";
 import {
   advertiserBookingQuote,
   advertiserHotspots,
@@ -194,6 +195,77 @@ describe("advertiser self-service booking", () => {
     expect(booking.placements).toEqual(["ads.explore"]);
     expect(booking.exploreCategory).toBe("PROMOTIONS");
     expect(booking.targeting).toEqual({ resellerIds: [], siteIds: [] });
+  });
+
+  it("accepts only a creative image the advertiser uploaded", async () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    );
+    const asset = await uploadAdvertiserCreative(advertiserUserId, {
+      buffer: png,
+      fileName: "breakfast.png",
+    });
+    expect(asset.url).toContain("/api/v1/media/");
+    expect(asset.contentType).toBe("image/webp");
+
+    const booking = await createAdvertiserCampaign(advertiserUserId, {
+      name: "Image booking",
+      productKey: "promo-basic",
+      durationDays: 7,
+      premium: false,
+      creative: { ...creative, imageUrl: asset.url },
+      hotspotIds: [],
+      voucherCode: null,
+    });
+    expect(booking.creative.imageUrl).toBe(asset.url);
+
+    await expect(
+      createAdvertiserCampaign(advertiserUserId, {
+        name: "External image",
+        productKey: "promo-basic",
+        durationDays: 7,
+        premium: false,
+        creative: {
+          ...creative,
+          imageUrl: "https://example.com/unreviewed.png",
+        },
+        hotspotIds: [],
+        voucherCode: null,
+      }),
+    ).rejects.toThrow(/Upload the creative image/);
+
+    const other = await prisma.advertiser.create({
+      data: { name: "Other Business" },
+    });
+    const foreign = await prisma.mediaAsset.create({
+      data: {
+        kind: "CAMPAIGN_CREATIVE",
+        ownerType: "ADVERTISER",
+        ownerId: other.id,
+        contentType: "image/webp",
+        bytes: new Uint8Array([1]),
+        byteSize: 1,
+        originalBytes: 1,
+        width: 1,
+        height: 1,
+        checksum: "foreign",
+      },
+    });
+    await expect(
+      createAdvertiserCampaign(advertiserUserId, {
+        name: "Foreign image",
+        productKey: "promo-basic",
+        durationDays: 7,
+        premium: false,
+        creative: {
+          ...creative,
+          imageUrl: `https://api.advowifi.com/api/v1/media/${foreign.id}`,
+        },
+        hotspotIds: [],
+        voucherCode: null,
+      }),
+    ).rejects.toThrow(/does not belong to your account/);
   });
 
   it("refuses a hotspot with no operating site and an unsold duration", async () => {

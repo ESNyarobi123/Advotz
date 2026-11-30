@@ -316,8 +316,11 @@ const KEEP_PER_OWNER = 5;
 
 type StoreImageSpec = {
   kind: (typeof MediaAssetKind)[keyof typeof MediaAssetKind];
-  /** Tenant that owns the asset: a reseller for portal branding, the platform for ads. */
-  ownerType: "RESELLER" | "PLATFORM";
+  /**
+   * Tenant that owns the asset: a reseller for portal branding, the platform for
+   * Advo's own surfaces, or an advertiser for a self-service creative.
+   */
+  ownerType: "RESELLER" | "PLATFORM" | "ADVERTISER";
   ownerId: string;
   /** Audit action stamped on the created asset. */
   auditAction: string;
@@ -552,6 +555,36 @@ export async function uploadCampaignCreative(
     ownerType: "PLATFORM",
     ownerId: actorUserId,
     auditAction: "media.campaign_creative_uploaded",
+    optimise: { maxEdge: CREATIVE_MAX_EDGE, quality: CREATIVE_QUALITY },
+    prune: { orphanedBy: "campaign" },
+  });
+}
+
+/**
+ * Stores a creative uploaded by the advertiser itself.
+ *
+ * Same optimiser and pruning rule as an admin creative — the image may stay live
+ * for months, so only images no campaign points at are ever removed. The owner
+ * is the advertiser, which is what lets a booking prove the picture is theirs.
+ */
+export async function uploadAdvertiserCreative(
+  userId: string,
+  input: UploadInput,
+): Promise<UploadedMedia> {
+  const advertiser = await prisma.advertiser.findUnique({
+    where: { userId },
+    select: { id: true, active: true },
+  });
+  if (!advertiser) notFound("Advertiser account not found");
+  if (!advertiser.active) {
+    forbidden("This advertiser account is inactive. Contact Advo support.");
+  }
+
+  return storeImage(userId, input, {
+    kind: MediaAssetKind.CAMPAIGN_CREATIVE,
+    ownerType: "ADVERTISER",
+    ownerId: advertiser.id,
+    auditAction: "media.advertiser_creative_uploaded",
     optimise: { maxEdge: CREATIVE_MAX_EDGE, quality: CREATIVE_QUALITY },
     prune: { orphanedBy: "campaign" },
   });

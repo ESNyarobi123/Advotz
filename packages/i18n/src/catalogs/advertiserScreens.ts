@@ -92,6 +92,7 @@ export const advertiserScreensEn = {
   "advertiser.booking.cta": "Call to action",
   "advertiser.booking.phone": "Phone / WhatsApp",
   "advertiser.booking.url": "Website",
+  "advertiser.booking.image": "Creative image",
   "advertiser.booking.hotspotsTitle": "Where it should run",
   "advertiser.booking.hotspotsHint":
     "Tick specific hotspots, or leave all unticked for the whole AdvoWiFi network.",
@@ -243,6 +244,7 @@ export const advertiserScreensSw: Record<AdvertiserScreensEn, string> = {
   "advertiser.booking.cta": "Wito wa hatua",
   "advertiser.booking.phone": "Simu / WhatsApp",
   "advertiser.booking.url": "Tovuti",
+  "advertiser.booking.image": "Picha ya tangazo",
   "advertiser.booking.hotspotsTitle": "Mahali itakapoonekana",
   "advertiser.booking.hotspotsHint":
     "Chagua hotspot maalum, au acha zote bila kuchaguliwa kwa mtandao wote wa AdvoWiFi.",
