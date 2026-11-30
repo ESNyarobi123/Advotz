@@ -1,0 +1,679 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Button, Card, Modal, useOverlayState } from "@heroui/react";
+import { AdvoKpi, Notice, SoftIcon, StatusChip } from "@advo/ui";
+import { formatDateTime, formatTzs } from "@advo/api-client";
+import type {
+  AdPaymentAttemptView,
+  AdvertiserCampaignView,
+  AdvertiserDashboard,
+  AdvertiserProfile,
+  AdvertiserRenewalQuote,
+} from "@advo/contracts";
+import {
+  BadgeCheck,
+  CheckCircle2,
+  Eye,
+  Megaphone,
+  MousePointerClick,
+  RefreshCw,
+  Wallet,
+} from "lucide-react";
+import { Field, PageHero, ResourceView } from "@/features/common/components";
+import { api, errorMessage } from "@/lib/api";
+import { useResource } from "@/lib/hooks";
+import { useI18n } from "@/lib/i18n";
+
+const WINDOWS = [7, 30, 90] as const;
+
+const STATUS_TONE: Record<
+  AdvertiserCampaignView["status"],
+  "success" | "warning" | "default" | "danger"
+> = {
+  ACTIVE: "success",
+  DRAFT: "warning",
+  PAUSED: "default",
+  ENDED: "danger",
+};
+
+const PAYMENT_TONE: Record<
+  AdvertiserCampaignView["paymentState"],
+  "success" | "warning" | "default" | "danger" | "accent"
+> = {
+  PAID: "success",
+  UNPAID: "warning",
+  REFUNDED: "danger",
+  CREDIT_ONLY: "accent",
+  NOT_BILLABLE: "default",
+};
+
+const STATUS_KEY = {
+  ACTIVE: "admin.campaigns.status.active",
+  DRAFT: "admin.campaigns.status.draft",
+  PAUSED: "admin.campaigns.status.paused",
+  ENDED: "admin.campaigns.status.ended",
+} as const;
+
+const PAYMENT_KEY = {
+  PAID: "advertiser.paymentState.PAID",
+  UNPAID: "advertiser.paymentState.UNPAID",
+  REFUNDED: "advertiser.paymentState.REFUNDED",
+  CREDIT_ONLY: "advertiser.paymentState.CREDIT_ONLY",
+  NOT_BILLABLE: "advertiser.paymentState.NOT_BILLABLE",
+} as const;
+
+function percent(value: number): string {
+  if (value <= 0) return "0%";
+  return `${(value * 100).toFixed(value >= 0.1 ? 1 : 2)}%`;
+}
+
+/**
+ * The advertising business's own view of what it bought.
+ *
+ * Only its campaigns are returned by the API; the screen never asks for a list
+ * and filters client-side. Renewal re-quotes on the server, so the price shown
+ * is the price the new draft is created at.
+ */
+export function AdvertiserDashboardScreen() {
+  const { t } = useI18n();
+  const [days, setDays] = useState<number>(30);
+  const dashboard = useResource<AdvertiserDashboard>(
+    `/advertiser/dashboard?days=${days}`,
+  );
+  const [renewTarget, setRenewTarget] = useState<AdvertiserCampaignView | null>(
+    null,
+  );
+  const [flash, setFlash] = useState<string | null>(null);
+
+  const data = dashboard.data;
+  const impressionsSpark = useMemo(
+    () =>
+      data?.campaigns.map((campaign) => campaign.performance.impressions) ?? [],
+    [data],
+  );
+
+  return (
+    <div className="mx-auto max-w-[1400px] space-y-5 pb-4">
+      <PageHero
+        actions={
+          <label className="flex items-center gap-2 text-xs font-bold text-advo-muted">
+            {t("advertiser.dashboard.window")}
+            <select
+              aria-label={t("advertiser.dashboard.window")}
+              className="rounded-xl border border-advo-border bg-white px-3 py-2 text-sm font-semibold text-advo-text"
+              onChange={(e) => setDays(Number(e.target.value))}
+              value={days}
+            >
+              {WINDOWS.map((option) => (
+                <option key={option} value={option}>
+                  {t("advertiser.dashboard.days", { count: option })}
+                </option>
+              ))}
+            </select>
+          </label>
+        }
+        description={t("advertiser.dashboard.description")}
+        eyebrow={t("advertiser.dashboard.eyebrow")}
+        icon={<Megaphone />}
+        iconTone="violet"
+        title={t("advertiser.dashboard.title")}
+      />
+
+      {flash ? (
+        <Notice tone="success">
+          <span className="flex flex-wrap items-center gap-2">
+            {flash}
+            <button
+              className="font-bold underline"
+              onClick={() => setFlash(null)}
+              type="button"
+            >
+              ✕
+            </button>
+          </span>
+        </Notice>
+      ) : null}
+
+      <ResourceView resource={dashboard}>
+        {(report) => (
+          <>
+            <Card className="flex flex-wrap items-center justify-between gap-3 p-4 shadow-advo-card ring-1 ring-advo-border/70">
+              <div>
+                <p className="text-sm font-black text-advo-text">
+                  {report.advertiser.name}
+                </p>
+                <p className="mt-0.5 text-xs text-advo-muted">
+                  {[
+                    report.advertiser.contactName,
+                    report.advertiser.phone,
+                    report.advertiser.email,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+              {report.advertiser.verifiedAt ? (
+                <StatusChip tone="success">
+                  <span className="inline-flex items-center gap-1">
+                    <BadgeCheck className="size-3" />
+                    {t("advertiser.dashboard.verified")}
+                  </span>
+                </StatusChip>
+              ) : (
+                <StatusChip tone="warning">
+                  {t("advertiser.dashboard.unverified")}
+                </StatusChip>
+              )}
+            </Card>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <AdvoKpi
+                hint={t("advertiser.dashboard.activeHint")}
+                icon={<RefreshCw />}
+                iconTone="success"
+                label={t("advertiser.dashboard.active")}
+                value={report.totals.active}
+              />
+              <AdvoKpi
+                hint={t("advertiser.dashboard.spendHint")}
+                icon={<Wallet />}
+                iconTone="gold"
+                label={t("advertiser.dashboard.spend")}
+                value={formatTzs(report.totals.spendTzs)}
+              />
+              <AdvoKpi
+                hint={t("advertiser.dashboard.impressionsHint", {
+                  days: report.days,
+                })}
+                icon={<Eye />}
+                iconTone="violet"
+                label={t("advertiser.dashboard.impressions")}
+                spark={impressionsSpark}
+                sparkColor="var(--advo-violet)"
+                value={report.totals.impressions.toLocaleString()}
+              />
+              <AdvoKpi
+                hint={t("advertiser.dashboard.clicksHint", {
+                  ctr: percent(report.totals.ctr),
+                })}
+                icon={<MousePointerClick />}
+                iconTone="accent"
+                label={t("advertiser.dashboard.clicks")}
+                value={report.totals.clicks.toLocaleString()}
+              />
+            </div>
+
+            <Card className="gap-4 p-5 shadow-advo-card ring-1 ring-advo-border/70">
+              <div>
+                <h2 className="text-sm font-bold text-advo-text">
+                  {t("advertiser.dashboard.campaignsTitle")}
+                </h2>
+                <p className="mt-0.5 text-xs text-advo-muted">
+                  {t("advertiser.dashboard.campaignsHint")}
+                </p>
+              </div>
+
+              {report.campaigns.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 py-6 text-center">
+                  <SoftIcon size="lg" tone="violet">
+                    <Megaphone />
+                  </SoftIcon>
+                  <p className="text-sm font-bold text-advo-text">
+                    {t("advertiser.dashboard.noCampaigns")}
+                  </p>
+                  <p className="max-w-md text-xs text-advo-muted">
+                    {t("advertiser.dashboard.noCampaignsHint")}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                  {report.campaigns.map((campaign) => (
+                    <AdvertiserCampaignCard
+                      campaign={campaign}
+                      key={campaign.id}
+                      onRenew={setRenewTarget}
+                    />
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <RenewalModal
+              campaign={renewTarget}
+              profile={report.advertiser}
+              onClose={() => setRenewTarget(null)}
+              onChanged={async (message) => {
+                setFlash(message);
+                await dashboard.reload();
+              }}
+            />
+          </>
+        )}
+      </ResourceView>
+    </div>
+  );
+}
+
+function AdvertiserCampaignCard({
+  campaign,
+  onRenew,
+}: {
+  campaign: AdvertiserCampaignView;
+  onRenew: (campaign: AdvertiserCampaignView) => void;
+}) {
+  const { t } = useI18n();
+
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-advo-border bg-white p-4 shadow-xs">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-black text-advo-text">
+            {campaign.name}
+          </h3>
+          <p className="mt-0.5 truncate text-[11px] text-advo-muted">
+            {campaign.creative.business} · {campaign.creative.title}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <StatusChip tone={STATUS_TONE[campaign.status]}>
+            {t(STATUS_KEY[campaign.status])}
+          </StatusChip>
+          <StatusChip tone={PAYMENT_TONE[campaign.paymentState]}>
+            {t(PAYMENT_KEY[campaign.paymentState])}
+          </StatusChip>
+        </div>
+      </div>
+
+      <p className="text-[11px] text-advo-muted">
+        {campaign.startsAt || campaign.endsAt
+          ? `${campaign.startsAt ? formatDateTime(campaign.startsAt) : "—"} → ${campaign.endsAt ? formatDateTime(campaign.endsAt) : "—"}`
+          : t("admin.campaigns.schedule.always")}
+      </p>
+
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+        {campaign.cashDueTzs !== null ? (
+          <span className="rounded-full bg-[#EAF6EF] px-2.5 py-1 font-bold text-[#2f7d4f]">
+            {formatTzs(campaign.cashDueTzs)}
+          </span>
+        ) : null}
+        {campaign.durationDays ? (
+          <span className="rounded-full border border-advo-border px-2.5 py-1 font-semibold text-advo-muted">
+            {t("advertiser.dashboard.durationDays", {
+              count: campaign.durationDays,
+            })}
+          </span>
+        ) : null}
+        <span className="rounded-full bg-advo-violet-soft px-2.5 py-1 font-bold text-advo-violet">
+          {t("advertiser.dashboard.impressionsShort", {
+            count: campaign.performance.impressions,
+          })}
+        </span>
+        <span className="rounded-full bg-advo-surface-soft px-2.5 py-1 font-semibold text-advo-text">
+          {t("advertiser.dashboard.clicksShort", {
+            count: campaign.performance.clicks,
+          })}
+        </span>
+        <span className="rounded-full bg-advo-surface-soft px-2.5 py-1 font-semibold text-advo-muted">
+          CTR {percent(campaign.performance.ctr)}
+        </span>
+      </div>
+
+      {campaign.renewalEligible ? (
+        <Button
+          className="self-start"
+          onPress={() => onRenew(campaign)}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          <RefreshCw className="size-3.5" />
+          {t("advertiser.dashboard.renew")}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function RenewalModal({
+  campaign,
+  profile,
+  onClose,
+  onChanged,
+}: {
+  campaign: AdvertiserCampaignView | null;
+  profile: AdvertiserProfile;
+  onClose: () => void;
+  onChanged: (message: string) => Promise<void> | void;
+}) {
+  const { t } = useI18n();
+  const overlay = useOverlayState({
+    isOpen: campaign !== null,
+    onOpenChange: (next) => (!next ? onClose() : undefined),
+  });
+  const quote = useResource<AdvertiserRenewalQuote>(
+    campaign ? `/advertiser/campaigns/${campaign.id}/renewal` : null,
+  );
+  const [created, setCreated] = useState<AdvertiserCampaignView | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCreated(null);
+    setError(null);
+  }, [campaign?.id]);
+
+  async function create() {
+    if (!campaign) return;
+    setPending(true);
+    setError(null);
+    try {
+      const row = await api.post<AdvertiserCampaignView>(
+        `/advertiser/campaigns/${campaign.id}/renew`,
+      );
+      setCreated(row);
+      await onChanged(t("advertiser.dashboard.renewed", { name: row.name }));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Modal.Root state={overlay}>
+      <Modal.Backdrop>
+        <Modal.Container size="lg">
+          <Modal.Dialog className="bg-white">
+            <Modal.Header>
+              <Modal.Heading className="text-base font-black text-advo-text">
+                {t("advertiser.dashboard.renewTitle", {
+                  name: campaign?.name ?? "",
+                })}
+              </Modal.Heading>
+              <p className="mt-1 text-xs text-advo-muted">
+                {created
+                  ? t("advertiser.dashboard.renewPayHint")
+                  : t("advertiser.dashboard.renewHint")}
+              </p>
+            </Modal.Header>
+            <Modal.Body>
+              {error ? <Notice tone="danger">{error}</Notice> : null}
+
+              {created ? (
+                <RenewalPayment
+                  campaign={created}
+                  profile={profile}
+                  onPaid={async () => {
+                    await onChanged(
+                      t("advertiser.dashboard.paid", { name: created.name }),
+                    );
+                    onClose();
+                  }}
+                />
+              ) : (
+                <ResourceView resource={quote}>
+                  {(terms) => (
+                    <div className="space-y-4">
+                      <div className="rounded-2xl border border-advo-border bg-[#F8FAFC] p-4">
+                        <p className="text-xs font-bold tracking-wide text-advo-muted uppercase">
+                          {t("advertiser.dashboard.renewTerm")}
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-advo-text">
+                          {formatDateTime(terms.startsAt)} →{" "}
+                          {formatDateTime(terms.endsAt)}
+                        </p>
+                        <p className="mt-1 text-xs text-advo-muted">
+                          {t("advertiser.dashboard.durationDays", {
+                            count: terms.durationDays,
+                          })}
+                        </p>
+                      </div>
+
+                      <dl className="space-y-1.5 text-xs">
+                        <div className="flex justify-between">
+                          <dt className="text-advo-muted">
+                            {t("advertiser.dashboard.basePrice")}
+                          </dt>
+                          <dd className="font-semibold text-advo-text">
+                            {formatTzs(terms.basePriceTzs)}
+                          </dd>
+                        </div>
+                        {terms.premiumSurchargeTzs !== "0" ? (
+                          <div className="flex justify-between">
+                            <dt className="text-advo-muted">
+                              {t("advertiser.dashboard.premium")}
+                            </dt>
+                            <dd className="font-semibold text-advo-text">
+                              {formatTzs(terms.premiumSurchargeTzs)}
+                            </dd>
+                          </div>
+                        ) : null}
+                        {terms.discounts.map((discount, index) => (
+                          <div
+                            className="flex justify-between"
+                            key={`${discount.id ?? "partner"}-${index}`}
+                          >
+                            <dt className="text-advo-muted">{discount.name}</dt>
+                            <dd className="font-semibold text-[#2f7d4f]">
+                              −{formatTzs(discount.amountTzs)}
+                            </dd>
+                          </div>
+                        ))}
+                        <div className="flex justify-between border-t border-advo-border pt-2 text-sm">
+                          <dt className="font-bold text-advo-text">
+                            {t("advertiser.dashboard.total")}
+                          </dt>
+                          <dd className="font-black text-advo-text">
+                            {formatTzs(terms.cashDueTzs)}
+                          </dd>
+                        </div>
+                        {terms.creditAppliedTzs !== "0" ? (
+                          <p className="text-right text-[11px] text-advo-muted">
+                            {t("advertiser.dashboard.creditApplied", {
+                              amount: formatTzs(terms.creditAppliedTzs),
+                            })}
+                          </p>
+                        ) : null}
+                      </dl>
+
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <Button type="button" variant="ghost" onPress={onClose}>
+                          {t("advertiser.dashboard.cancel")}
+                        </Button>
+                        <Button
+                          isDisabled={pending}
+                          onPress={() => void create()}
+                          type="button"
+                          variant="primary"
+                        >
+                          {pending
+                            ? t("advertiser.dashboard.renewing")
+                            : t("advertiser.dashboard.confirmRenew")}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </ResourceView>
+              )}
+            </Modal.Body>
+            <Modal.CloseTrigger aria-label={t("advertiser.dashboard.close")} />
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal.Root>
+  );
+}
+
+function RenewalPayment({
+  campaign,
+  profile,
+  onPaid,
+}: {
+  campaign: AdvertiserCampaignView;
+  profile: AdvertiserProfile;
+  onPaid: () => Promise<void> | void;
+}) {
+  const { t } = useI18n();
+  const attempts = useResource<AdPaymentAttemptView[]>(
+    `/advertiser/campaigns/${campaign.id}/payment-attempts`,
+  );
+  const [phoneNumber, setPhoneNumber] = useState(profile.phone ?? "+255");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState(profile.email ?? "");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [paid, setPaid] = useState(false);
+
+  const latest = attempts.data?.[0] ?? null;
+  const cashDue = campaign.cashDueTzs;
+  const nothingDue = cashDue === null || cashDue === "0";
+
+  async function sendMobile(form: HTMLFormElement) {
+    if (!/^\+?[0-9]{9,15}$/.test(phoneNumber.trim())) {
+      setError(t("advertiser.dashboard.errorPhone"));
+      return;
+    }
+    if (!firstName.trim() || !lastName.trim() || !email.trim()) {
+      setError(t("advertiser.dashboard.errorName"));
+      return;
+    }
+    setPending(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await api.post(`/advertiser/campaigns/${campaign.id}/payments/mobile`, {
+        phoneNumber: phoneNumber.trim(),
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+      });
+      setNotice(t("advertiser.dashboard.requestSent"));
+      form.reset();
+      await attempts.reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function check() {
+    if (!latest) return;
+    setPending(true);
+    setError(null);
+    try {
+      const updated = await api.post<AdPaymentAttemptView>(
+        `/advertiser/payment-attempts/${latest.id}/check`,
+      );
+      await attempts.reload();
+      if (updated.state === "COMPLETED") {
+        setPaid(true);
+        await onPaid();
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (paid) {
+    return (
+      <Notice tone="success">
+        <span className="inline-flex items-center gap-2">
+          <CheckCircle2 className="size-4" />
+          {t("advertiser.dashboard.paymentConfirmed")}
+        </span>
+      </Notice>
+    );
+  }
+
+  if (nothingDue) {
+    return (
+      <Notice tone="success">{t("advertiser.dashboard.nothingDue")}</Notice>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl bg-[#F5F7FA] p-3">
+        <p className="text-xs text-advo-muted">
+          {t("advertiser.dashboard.amountDue")}
+        </p>
+        <p className="text-2xl font-black text-advo-text">
+          {formatTzs(cashDue)}
+        </p>
+        <p className="mt-0.5 text-xs text-advo-muted">{campaign.name}</p>
+      </div>
+
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void sendMobile(e.currentTarget);
+        }}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field
+            label={t("advertiser.dashboard.phone")}
+            name="renewalPhone"
+            onChange={(e) => setPhoneNumber(e.target.value)}
+            placeholder="+255 712 345 678"
+            value={phoneNumber}
+          />
+          <Field
+            label={t("advertiser.dashboard.email")}
+            name="renewalEmail"
+            onChange={(e) => setEmail(e.target.value)}
+            value={email}
+          />
+          <Field
+            label={t("advertiser.dashboard.firstName")}
+            name="renewalFirstName"
+            onChange={(e) => setFirstName(e.target.value)}
+            value={firstName}
+          />
+          <Field
+            label={t("advertiser.dashboard.lastName")}
+            name="renewalLastName"
+            onChange={(e) => setLastName(e.target.value)}
+            value={lastName}
+          />
+        </div>
+        <Button isDisabled={pending} type="submit" variant="primary">
+          {t("advertiser.dashboard.sendRequest")}
+        </Button>
+      </form>
+
+      {notice ? <Notice tone="success">{notice}</Notice> : null}
+      {error ? <Notice tone="danger">{error}</Notice> : null}
+
+      {latest ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-advo-border px-3 py-2 text-xs">
+          <span className="text-advo-muted">
+            {t("advertiser.dashboard.latestAttempt", {
+              state: latest.state,
+              amount: formatTzs(latest.amountTzs),
+            })}
+          </span>
+          {["CREATED", "DISPATCHING", "PENDING", "UNKNOWN"].includes(
+            latest.state,
+          ) ? (
+            <Button
+              isDisabled={pending}
+              onPress={() => void check()}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              {t("advertiser.dashboard.checkStatus")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

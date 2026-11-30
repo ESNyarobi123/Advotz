@@ -15,6 +15,7 @@
  */
 
 import { adminScreensCatalog } from "./catalogs/adminScreens";
+import { advertiserScreensCatalog } from "./catalogs/advertiserScreens";
 import { authCatalog } from "./catalogs/auth";
 import { marketingCatalog } from "./catalogs/marketing";
 import { resellerScreensCatalog } from "./catalogs/resellerScreens";
@@ -897,6 +898,7 @@ const baseEn = {
   "marketing.nav.customers": "Our customers",
   "marketing.nav.calculator": "Revenue calculator",
   "marketing.nav.pricing": "Price",
+  "marketing.nav.advertise": "Advertise",
   "marketing.nav.hotspots": "Our Hotspots",
   "marketing.nav.services": "Our Explore",
   "marketing.nav.contact": "Contact us",
@@ -1166,6 +1168,7 @@ const en = {
   ...baseEn,
   ...adminScreensCatalog.en,
   ...resellerScreensCatalog.en,
+  ...advertiserScreensCatalog.en,
   ...authCatalog.en,
   ...marketingCatalog.en,
 } as const;
@@ -1981,6 +1984,7 @@ const baseSw: Record<BaseMessageKey, string> = {
   "marketing.nav.customers": "Wateja Wetu",
   "marketing.nav.calculator": "Kikokotoo cha Mapato",
   "marketing.nav.pricing": "Bei",
+  "marketing.nav.advertise": "Tangaza",
   "marketing.nav.hotspots": "Hotspots Zetu",
   "marketing.nav.services": "Explore Yetu",
   "marketing.nav.contact": "Wasiliana Nasi",
@@ -2247,6 +2251,7 @@ const sw: Record<MessageKey, string> = {
   ...baseSw,
   ...adminScreensCatalog.sw,
   ...resellerScreensCatalog.sw,
+  ...advertiserScreensCatalog.sw,
   ...authCatalog.sw,
   ...marketingCatalog.sw,
 };

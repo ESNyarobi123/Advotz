@@ -1291,6 +1291,8 @@ export const adminScreensEn = {
   "admin.advertisers.state.inactive": "Inactive",
   "admin.advertisers.noContact": "No contact details",
   "admin.advertisers.campaigns": "{count} campaign(s)",
+  "admin.advertisers.account.verified": "Self-service · verified",
+  "admin.advertisers.account.unverified": "Self-service · unverified",
   "admin.advertisers.action.edit": "Edit",
   "admin.advertisers.action.delete": "Delete",
   "admin.advertisers.delete.inUse":
@@ -4742,6 +4744,8 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.advertisers.state.inactive": "Hatumiki",
   "admin.advertisers.noContact": "Hakuna maelezo ya mawasiliano",
   "admin.advertisers.campaigns": "Kampeni {count}",
+  "admin.advertisers.account.verified": "Kujihudumia · imethibitishwa",
+  "admin.advertisers.account.unverified": "Kujihudumia · haijathibitishwa",
   "admin.advertisers.action.edit": "Badilisha",
   "admin.advertisers.action.delete": "Futa",
   "admin.advertisers.delete.inUse":

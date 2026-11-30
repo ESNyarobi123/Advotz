@@ -29,6 +29,8 @@ export type AdvertiserRow = {
   notes: string;
   active: boolean;
   campaignCount: number;
+  hasAccount: boolean;
+  verifiedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -273,6 +275,13 @@ export function AdminAdvertisersScreen() {
                     count: row.campaignCount,
                   })}
                 </p>
+                {row.hasAccount ? (
+                  <StatusChip tone={row.verifiedAt ? "success" : "warning"}>
+                    {row.verifiedAt
+                      ? t("admin.advertisers.account.verified")
+                      : t("admin.advertisers.account.unverified")}
+                  </StatusChip>
+                ) : null}
                 <div className="mt-auto flex items-center gap-1.5">
                   <Button
                     size="sm"

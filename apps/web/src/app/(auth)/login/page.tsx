@@ -47,7 +47,12 @@ const GOOGLE_ERROR_KEYS: Record<string, MessageKey> = {
   not_verified: "auth.google.error.notVerified",
 };
 
-const HOME = { ADMIN: "/admin", AGENT: "/agent", RESELLER: "/reseller" } as const;
+const HOME = {
+  ADMIN: "/admin",
+  AGENT: "/agent",
+  RESELLER: "/reseller",
+  ADVERTISER: "/advertiser",
+} as const;
 
 function LoginForm() {
   const { t } = useI18n();

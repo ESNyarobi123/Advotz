@@ -7,6 +7,7 @@ import {
   forgotPasswordSchema,
   loginSchema,
   mfaCodeSchema,
+  registerAdvertiserSchema,
   registerAgentSchema,
   registerResellerSchema,
   requestRegistrationOtpSchema,
@@ -81,6 +82,15 @@ export class AuthController {
     return this.auth.registerAgent(parse(registerAgentSchema, body), {
       requireEmailVerification: registrationOtpRequired(),
     });
+  }
+
+  @Post("auth/register-advertiser")
+  async registerAdvertiser(@Body() body: unknown, @Req() req: HttpRequest) {
+    await enforceRateLimit("register-ip", clientIp(req), 10, 3600);
+    return this.auth.registerAdvertiser(
+      parse(registerAdvertiserSchema, body),
+      { requireEmailVerification: registrationOtpRequired() },
+    );
   }
 
   /** Self-registration step 1: email a 6-digit proof-of-email code. */

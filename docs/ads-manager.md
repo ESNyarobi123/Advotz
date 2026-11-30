@@ -229,11 +229,36 @@ period is a later refinement.
   dialog.
 - Events are kept as delivery evidence: ending a campaign keeps its history.
 
+## Implemented: advertiser accounts and self-service (Phase Two, slice 9)
+
+- `UserRole.ADVERTISER` gives a buying business its own login without touching
+  the reseller or agent dashboards.
+- `POST /auth/register-advertiser` creates the account after the same email OTP
+  the other sign-up forms use. If Advo staff already entered an `Advertiser`
+  row with that email, the registration **claims it** — linking
+  `Advertiser.userId`, marking `verifiedAt` and keeping the campaign history —
+  instead of creating a duplicate. `registrationSource` distinguishes a
+  self-registered row from a staff-entered one.
+- The advertiser dashboard (`/advertiser`) reads only through the owner's
+  `Advertiser` row: profile and verification, confirmed spend, active
+  campaigns, impressions, clicks and CTR over 7/30/90 days, and every campaign
+  with its status, agreed price, payment state and performance.
+- A priced campaign can be renewed from its card. The server quotes the
+  renewal from **today's** catalogue (never the old snapshot), starts it when
+  the current period ends (or now if it already ended) and creates it as a
+  DRAFT owned by the same advertiser. The advertiser can then send the
+  mobile-money prompt from the renewal dialog; Advo still reviews and activates
+  the campaign. Converting a renewal reuses the same catalogue limits, so a
+  withdrawn rate is a clear error rather than a silent approximation.
+- Analytics for the advertiser's own campaigns is exposed at
+  `/advertiser/campaigns/:id/analytics`; another business's campaign id answers
+  "not found", never its data.
+
 ## Next slices (in order)
 
-1. **Advertiser accounts and self-service** — registration, ownership
-   verification, dashboard and renewals.
-2. **Partner referral commissions** — referral codes, commission policies per
+1. **Partner referral commissions** — referral codes, commission policies per
    partner package, free credits and reversals.
-3. **Revenue dashboard** — paid advertising against recognised revenue, by
+2. **Revenue dashboard** — paid advertising against recognised revenue, by
    channel, advertiser and partner.
+3. **Approval workflow** — a self-service renewal is a draft today; the next
+   step is a review queue with approve/reject and creative changes.

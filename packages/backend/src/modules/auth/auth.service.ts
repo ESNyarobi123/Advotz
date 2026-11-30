@@ -19,6 +19,7 @@ import {
   type CreateResellerInput,
   type Impersonation,
   type LoginInput,
+  type RegisterAdvertiserInput,
   type RegisterAgentInput,
   type RegisterResellerInput,
   type RequestRegistrationOtpInput,
@@ -96,7 +97,11 @@ function otpMaxPerHour(): number {
   return positiveEnvInt("AUTH_OTP_MAX_PER_HOUR", DEFAULT_OTP_MAX_PER_HOUR);
 }
 
-type OtpPurposeValue = "REGISTER_RESELLER" | "REGISTER_AGENT" | "PASSWORD_RESET";
+type OtpPurposeValue =
+  | "REGISTER_RESELLER"
+  | "REGISTER_AGENT"
+  | "REGISTER_ADVERTISER"
+  | "PASSWORD_RESET";
 
 type IssuedOtp = {
   code: string;
@@ -106,8 +111,12 @@ type IssuedOtp = {
   resendAfterSeconds: number;
 };
 
-function otpPurposeForRole(role: RequestRegistrationOtpInput["role"]): OtpPurposeValue {
-  return role === "AGENT" ? "REGISTER_AGENT" : "REGISTER_RESELLER";
+function otpPurposeForRole(
+  role: RequestRegistrationOtpInput["role"],
+): OtpPurposeValue {
+  if (role === "AGENT") return "REGISTER_AGENT";
+  if (role === "ADVERTISER") return "REGISTER_ADVERTISER";
+  return "REGISTER_RESELLER";
 }
 
 function normalizeEmail(email: string): string {
@@ -263,7 +272,11 @@ export class AuthService extends AuthLookup {
    */
   private async consumeRegistrationTicket(
     tx: Prisma.TransactionClient,
-    input: { token: string; email: string; role: "RESELLER" | "AGENT" },
+    input: {
+      token: string;
+      email: string;
+      role: "RESELLER" | "AGENT" | "ADVERTISER";
+    },
   ): Promise<void> {
     const record = await tx.verificationToken.findUnique({
       where: { tokenHash: hashToken(input.token) },
@@ -605,6 +618,125 @@ export class AuthService extends AuthLookup {
       ...(!isProduction() && verifyToken
         ? { devVerificationToken: verifyToken }
         : {}),
+    };
+  }
+
+  /**
+   * Creates an advertising business account, or claims the record Advo staff
+   * already entered for it.
+   *
+   * The OTP ticket proves the mailbox. A staff-entered `Advertiser` row with
+   * that exact email is linked to the new user instead of being duplicated, so
+   * its campaign history, agreed prices and delivery stay with the same
+   * business. A matching phone number alone is not proof of ownership.
+   */
+  async registerAdvertiser(
+    input: RegisterAdvertiserInput,
+    options: { requireEmailVerification?: boolean } = {},
+  ) {
+    if (options.requireEmailVerification && !input.verificationToken) {
+      badRequest(
+        "Verify your email address before creating your account. Request a code first.",
+      );
+    }
+
+    const email = normalizeEmail(input.email);
+    const existing = await prisma.user.findFirst({
+      where: {
+        OR: [{ email }, ...(input.phone ? [{ phone: input.phone }] : [])],
+      },
+    });
+    if (existing) {
+      throw new ConflictException({
+        code: ErrorCode.CONFLICT,
+        message: "An account with this email or phone already exists",
+      });
+    }
+
+    const passwordHash = await argon2.hash(input.password, {
+      type: argon2.argon2id,
+    });
+    // A verified ticket is the ownership proof; without one the account is
+    // still usable in development, but the owner is not marked verified.
+    const verifiedAt = input.verificationToken ? new Date() : null;
+
+    const result = await prisma.$transaction(async (tx) => {
+      if (input.verificationToken) {
+        await this.consumeRegistrationTicket(tx, {
+          token: input.verificationToken,
+          email,
+          role: "ADVERTISER",
+        });
+      }
+
+      const user = await tx.user.create({
+        data: {
+          role: "ADVERTISER",
+          email,
+          phone: input.phone,
+          name: input.contactName,
+          passwordHash,
+          status: "ACTIVE",
+          ...(verifiedAt ? { emailVerifiedAt: verifiedAt } : {}),
+        },
+      });
+
+      // Only the OTP-proven mailbox may claim a staff-entered record. A phone
+      // number alone is not proof of ownership, so it never matches here.
+      const claimable = await tx.advertiser.findFirst({
+        where: {
+          userId: null,
+          email: { equals: email, mode: "insensitive" },
+        },
+        orderBy: { createdAt: "asc" },
+      });
+
+      const advertiser = claimable
+        ? await tx.advertiser.update({
+            where: { id: claimable.id },
+            data: {
+              userId: user.id,
+              verifiedAt,
+              email: claimable.email ?? email,
+              phone: claimable.phone ?? input.phone,
+              contactName: claimable.contactName ?? input.contactName,
+            },
+          })
+        : await tx.advertiser.create({
+            data: {
+              name: input.businessName,
+              contactName: input.contactName,
+              email,
+              phone: input.phone,
+              userId: user.id,
+              verifiedAt,
+              registrationSource: "SELF",
+            },
+          });
+
+      await tx.auditEvent.create({
+        data: {
+          actorUserId: user.id,
+          action: claimable
+            ? "advertiser.claimed"
+            : "advertiser.registered",
+          targetType: "Advertiser",
+          targetId: advertiser.id,
+          metadata: {
+            claimedExistingRecord: Boolean(claimable),
+            emailVerifiedByOtp: Boolean(input.verificationToken),
+          },
+        },
+      });
+
+      return { user, advertiser, claimed: Boolean(claimable) };
+    });
+
+    return {
+      userId: result.user.id,
+      advertiserId: result.advertiser.id,
+      claimed: result.claimed,
+      verificationRequired: false,
     };
   }
 

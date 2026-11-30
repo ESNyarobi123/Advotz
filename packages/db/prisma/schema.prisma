@@ -13,6 +13,7 @@ enum UserRole {
   ADMIN
   RESELLER
   AGENT
+  ADVERTISER
 }
 
 enum UserStatus {
@@ -73,6 +74,7 @@ enum VerificationPurpose {
 enum OtpPurpose {
   REGISTER_RESELLER
   REGISTER_AGENT
+  REGISTER_ADVERTISER
   PASSWORD_RESET
 }
 
@@ -102,6 +104,7 @@ model User {
   tokens         VerificationToken[]
   reseller       Reseller?
   agent          Agent?
+  advertiser     Advertiser?
   auditEvents    AuditEvent[]        @relation("AuditActor")
   supportTickets SupportTicket[]     @relation("TicketOwner")
 }
@@ -1758,6 +1761,17 @@ model Advertiser {
   notes            String   @default("")
   active           Boolean  @default(true)
   createdByUserId  String?  @db.Uuid
+  /**
+   * The signed-in owner, once the business registered or claimed this record.
+   * Kept on the advertiser so staff-entered rows and self-service accounts are
+   * one record, never a duplicate.
+   */
+  userId           String?  @unique @db.Uuid
+  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// When the owner proved the email/phone on file (registration OTP).
+  verifiedAt       DateTime?
+  /// `SELF` when the business registered; null for staff-created records.
+  registrationSource String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

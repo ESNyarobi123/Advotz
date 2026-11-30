@@ -3,6 +3,7 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { AdminController } from "./modules/admin/admin.controller.js";
+import { AdvertiserController } from "./modules/ads/advertiser.controller.js";
 import { AgentController } from "./modules/agent/agent.controller.js";
 import { MarketingController } from "./modules/marketing/marketing.controller.js";
 import { DevSimulationController, WebhookController } from "./modules/payments/webhook.controller.js";
@@ -15,7 +16,7 @@ import { ResellerController } from "./modules/reseller/reseller.controller.js";
 
 @Module({
   imports: [AuthModule],
-  controllers: [AdminController, MailController, ResellerController, ResellerMediaController, AdminMediaController, AgentController, PortalController, MarketingController, MediaController, WebhookController, DevSimulationController],
+  controllers: [AdminController, AdvertiserController, MailController, ResellerController, ResellerMediaController, AdminMediaController, AgentController, PortalController, MarketingController, MediaController, WebhookController, DevSimulationController],
 })
 export class DomainHttpModule {}
 

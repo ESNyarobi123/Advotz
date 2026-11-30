@@ -844,7 +844,10 @@ export async function sendMail(message: MailMessage): Promise<MailResult> {
 }
 
 export type OtpMailPurpose =
-  "REGISTER_RESELLER" | "REGISTER_AGENT" | "PASSWORD_RESET";
+  | "REGISTER_RESELLER"
+  | "REGISTER_AGENT"
+  | "REGISTER_ADVERTISER"
+  | "PASSWORD_RESET";
 
 /**
  * Sends a one-time code. The code exists only in this function's argument and
@@ -888,7 +891,9 @@ export async function sendOtpEmail(input: {
       ? "otp.password_reset"
       : input.purpose === "REGISTER_AGENT"
         ? "otp.register_agent"
-        : "otp.register_reseller",
+        : input.purpose === "REGISTER_ADVERTISER"
+          ? "otp.register_advertiser"
+          : "otp.register_reseller",
     dedupKey: input.dedupKey,
     recipientUserId: input.userId ?? null,
     bodyPreview: isReset

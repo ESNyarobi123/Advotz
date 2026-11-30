@@ -97,12 +97,14 @@ const ICONS: Record<string, LucideIcon> = {
   "/agent/commissions": TrendingUp,
   "/agent/wallet": ArrowUpRight,
   "/agent/support": HelpCircle,
+  "/advertiser": Megaphone,
 };
 
 export const HOME: Record<Role, string> = {
   ADMIN: "/admin",
   RESELLER: "/reseller",
   AGENT: "/agent",
+  ADVERTISER: "/advertiser",
 };
 
 function item(href: string, labelKey: MessageKey, opts?: { disabled?: boolean }): NavItem {
@@ -189,6 +191,11 @@ export const SECTIONS: Record<Role, NavSection[]> = {
     ]),
     section("help", "nav.group.help", [item("/agent/support", "nav.support")]),
   ],
+  ADVERTISER: [
+    section("advertising", "nav.group.advertising", [
+      item("/advertiser", "nav.overview"),
+    ]),
+  ],
 };
 
 /** Flat route order for a role — used by the icon-only rail and tests. */
@@ -196,6 +203,7 @@ export const NAV: Record<Role, NavItem[]> = {
   ADMIN: SECTIONS.ADMIN.flatMap((s) => s.items),
   RESELLER: SECTIONS.RESELLER.flatMap((s) => s.items),
   AGENT: SECTIONS.AGENT.flatMap((s) => s.items),
+  ADVERTISER: SECTIONS.ADVERTISER.flatMap((s) => s.items),
 };
 
 /** Where the sidebar's "Help & info" footer link points for a role. */
@@ -203,6 +211,7 @@ export const HELP_HREF: Record<Role, string> = {
   ADMIN: "/admin/support",
   RESELLER: "/reseller/support",
   AGENT: "/agent/support",
+  ADVERTISER: "/advertiser",
 };
 
 /**

@@ -21,6 +21,7 @@ PostgreSQL 16 with Prisma 6.19. The schema is `packages/db/prisma/schema.prisma`
 | `20261129180000_ad_payment_attempts` | `AdPaymentAttempt`: one Snippe mobile-money prompt per campaign, with a partial unique index for one in-flight request |
 | `20261130090000_promotion_conversion` | `AdCampaign.promotionRequestId` (a lead converts once) and the 21/90/180/270/365-day banner rates the lead form sells |
 | `20261130100000_ad_events` | `AdEvent`: impressions and clicks with a salted per-day visitor key and a partial unique index for one counted view per campaign, visitor and UTC day |
+| `20261130110000_advertiser_accounts` | `ADVERTISER` user role and OTP purpose; `Advertiser.userId` (one owner), `verifiedAt` and `registrationSource` so a self-registering business claims the row staff already entered |
 
 Apply them with `pnpm db:migrate:deploy`. In Docker, the one-shot `migrate` service runs this before the API starts. `GET /health/ready` reports `database: "unmigrated"` (HTTP 503) when no finished migration is recorded.
 
@@ -35,7 +36,7 @@ Apply them with `pnpm db:migrate:deploy`. In Docker, the one-shot `migrate` serv
 
 Identity: `User`, `AuthSession`, `VerificationToken`, `Reseller`, `Agent`, `Lead`, `ResellerInvitation`, `ReferralAttribution`, `AuditEvent`.
 Platform: `CapacityTier` (admin-managed capacity per plan tier; plans store its `key`), `PlatformPlan`, `Subscription`, `SubscriptionInvoice`, `SystemSetting`.
-Advertising: `Advertiser` (buying businesses), `AdCampaign` (campaigns, targeting and the agreed price snapshot), `AdCampaignPayment` (recorded payments and revenue recognition), `AdPaymentAttempt` (mobile-money prompts and their provider references), `AdBannerSlot` (reserved captive-portal positions per hotspot), `AdEvent` (impressions and clicks, with a salted per-day visitor key and no stored address), `AdProduct` (price catalogue), `AdProductRate` (duration/price card), `AdDiscount` (rules and vouchers), `PromotionRequest` (guest leads).
+Advertising: `Advertiser` (buying businesses, optionally linked to the owner's `User` once they register), `AdCampaign` (campaigns, targeting and the agreed price snapshot), `AdCampaignPayment` (recorded payments and revenue recognition), `AdPaymentAttempt` (mobile-money prompts and their provider references), `AdBannerSlot` (reserved captive-portal positions per hotspot), `AdEvent` (impressions and clicks, with a salted per-day visitor key and no stored address), `AdProduct` (price catalogue), `AdProductRate` (duration/price card), `AdDiscount` (rules and vouchers), `PromotionRequest` (guest leads).
 Network: `Controller`, `ControllerCapability`, `Site`, `ControllerSiteMapping`, `DeviceClaim`, `Device`, `NetworkOperation`, `NetworkSession`.
 Catalog and sales: `WifiPackage`, `PackageRevision` (immutable price and limit snapshot), `PackageSiteAssignment`, `Customer`, `PortalContext`, `Order`, `PaymentAttempt`, `WebhookInboxEvent`, `VoucherGroup`, `Voucher`.
 Access: `AccessGrant` (the entitlement), `AccessGrantDevice` (the authorization of one MAC under it).

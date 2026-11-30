@@ -8,7 +8,7 @@ import { cx } from "@/features/marketing/ui";
 import { OtpInput } from "@/features/auth/auth-ui";
 import { CheckCircle2, Mail, RefreshCw, ShieldCheck, Timer } from "lucide-react";
 
-type Role = "RESELLER" | "AGENT";
+type Role = "RESELLER" | "AGENT" | "ADVERTISER";
 
 type StartResponse = {
   accepted: boolean;

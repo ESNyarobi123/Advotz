@@ -13,6 +13,9 @@ function advertiserView(row: Advertiser, campaignCount = 0) {
     notes: row.notes,
     active: row.active,
     campaignCount,
+    /// Whether the business has claimed this record with its own login.
+    hasAccount: row.userId !== null,
+    verifiedAt: row.verifiedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

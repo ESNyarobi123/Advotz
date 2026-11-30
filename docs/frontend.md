@@ -6,12 +6,13 @@ Two Next.js 15 App Router apps (React 19, Tailwind CSS 4) share `@advo/ui` (bran
 
 | Area | Routes |
 |---|---|
-| Marketing | `/`, `/features`, `/pricing`, `/contact` |
-| Auth | `/login` (with the TOTP step for Admins), `/register`, `/verify`, `/forgot-password`, `/invite/[token]` |
+| Marketing | `/`, `/features`, `/pricing`, `/advertise`, `/contact` |
+| Auth | `/login` (with the TOTP step for Admins), `/register`, `/advertise` (advertiser sign-up), `/verify`, `/forgot-password`, `/invite/[token]` |
 | Onboarding | `/onboarding` |
 | Admin (22 pages) | Overview, Resellers, Agents, Plans, Capacity tiers, Advertisers, Ads pricing, Banner inventory, Explore placement, Ad performance, Commissions, Controllers, Sites & devices, Payments, Withdrawals, Ledger, Listings, Campaigns, Settings, Operations, Support, Audit log |
 | Reseller (11 pages) | Overview, Subscription, Sites & devices, Packages, Vouchers, Captive Portal, Customers & access, Payments, Wallet, Support |
 | Agent (5 pages) | Overview, Leads & invitations, Commissions, Wallet, Support |
+| Advertiser (1 page) | Overview: profile, spend, measured delivery and renewals |
 
 - **Access.** Dashboard layouts check the session with `/auth/me`. Anonymous users go to `/login?next=…`, and users with the wrong role are sent to their own dashboard. The API enforces the same rules again, so the frontend check is only for convenience.
 - **Data.** Pages load through a small `useResource` hook over the API client and show loading (`aria-busy`), empty and error states. The Playwright suite opens every page for each role and checks that none of them is stuck loading or shows an error.

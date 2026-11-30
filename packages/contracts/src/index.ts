@@ -10,6 +10,7 @@ import {
 export * from "./features.js";
 export * from "./ads.js";
 export * from "./ad-pricing.js";
+export * from "./advertiser.js";
 export * from "./banner-slots.js";
 export * from "./explore-placement.js";
 export * from "./ad-events.js";
@@ -20,6 +21,7 @@ export const UserRole = {
   ADMIN: "ADMIN",
   RESELLER: "RESELLER",
   AGENT: "AGENT",
+  ADVERTISER: "ADVERTISER",
 } as const;
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
@@ -177,7 +179,11 @@ export const otpCodeSchema = z
   .pipe(z.string().regex(/^\d{6}$/, "Enter the 6-digit code"));
 
 /** Which self-registration form is asking for a code. */
-export const registrationOtpRoleSchema = z.enum(["RESELLER", "AGENT"]);
+export const registrationOtpRoleSchema = z.enum([
+  "RESELLER",
+  "AGENT",
+  "ADVERTISER",
+]);
 export type RegistrationOtpRole = z.infer<typeof registrationOtpRoleSchema>;
 
 export const requestRegistrationOtpSchema = z.object({
@@ -266,6 +272,26 @@ export const registerAgentSchema = z.object({
 export type RegisterAgentInput = z.infer<typeof registerAgentSchema>;
 
 /**
+ * An advertising business creating its own account.
+ *
+ * A business Advo staff already recorded is *claimed* rather than duplicated:
+ * the email on that row identifies it, and the OTP proves the mailbox.
+ */
+export const registerAdvertiserSchema = z.object({
+  businessName: z.string().trim().min(2).max(120),
+  contactName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().toLowerCase(),
+  phone: tzPhoneSchema,
+  password: z.string().min(10).max(128),
+  acceptTerms: z.literal(true),
+  /** Same OTP ticket as the reseller and agent forms. */
+  verificationToken: z.string().min(16).max(256).optional(),
+});
+export type RegisterAdvertiserInput = z.infer<
+  typeof registerAdvertiserSchema
+>;
+
+/**
  * Finishing a sign-up that started at Google.
  *
  * Google has already proved the mailbox, so there is no OTP and no password
@@ -316,7 +342,12 @@ export type Impersonation = z.infer<typeof impersonationSchema>;
 
 export const sessionUserSchema = z.object({
   id: z.string().uuid(),
-  role: z.enum([UserRole.ADMIN, UserRole.RESELLER, UserRole.AGENT]),
+  role: z.enum([
+    UserRole.ADMIN,
+    UserRole.RESELLER,
+    UserRole.AGENT,
+    UserRole.ADVERTISER,
+  ]),
   email: z.string().email(),
   name: z.string(),
   status: z.enum([
