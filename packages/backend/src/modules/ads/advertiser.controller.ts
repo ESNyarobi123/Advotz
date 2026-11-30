@@ -29,6 +29,7 @@ import {
   checkAdvertiserPaymentAttempt,
   renewAdvertiserCampaign,
   startAdvertiserMobilePayment,
+  submitAdvertiserCampaign,
 } from "./advertiser.service.js";
 
 const id = (value: string) => parse(uuidSchema, value);
@@ -79,6 +80,14 @@ export class AdvertiserController {
   @Post("campaigns/:id/renew")
   renew(@CurrentUser() actor: RequestActor, @Param("id") campaignId: string) {
     return renewAdvertiserCampaign(actor.id, id(campaignId));
+  }
+
+  @Post("campaigns/:id/submit")
+  submit(
+    @CurrentUser() actor: RequestActor,
+    @Param("id") campaignId: string,
+  ) {
+    return submitAdvertiserCampaign(actor.id, id(campaignId));
   }
 
   @Get("campaigns/:id/payment-attempts")

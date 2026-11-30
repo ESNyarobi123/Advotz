@@ -190,6 +190,9 @@ export async function advertiserDashboard(
       campaigns: campaigns.length,
       active: campaigns.filter((campaign) => campaign.status === "ACTIVE")
         .length,
+      pendingReview: campaigns.filter(
+        (campaign) => campaign.reviewState === "PENDING_REVIEW",
+      ).length,
       impressions,
       uniqueViewers,
       clicks,
@@ -355,6 +358,51 @@ export async function renewAdvertiserCampaign(
   return campaignWithPerformance(row, undefined);
 }
 
+/**
+ * Submits an advertiser's draft for Advo review.
+ *
+ * A rejected draft may be resubmitted; approval is the gate for paying and for
+ * the campaign ever going live.
+ */
+export async function submitAdvertiserCampaign(
+  userId: string,
+  campaignId: string,
+): Promise<AdvertiserCampaignView> {
+  const { campaign } = await ownedCampaign(userId, campaignId);
+  if (campaign.status !== "DRAFT") {
+    badRequest("Only a draft campaign can be submitted for review");
+  }
+  if (campaign.reviewState === "PENDING_REVIEW") {
+    return campaignWithPerformance(campaign, undefined);
+  }
+  if (campaign.reviewState === "APPROVED") {
+    badRequest("This campaign has already been approved");
+  }
+
+  const row = await prisma.$transaction(async (tx) => {
+    const updated = await tx.adCampaign.update({
+      where: { id: campaignId },
+      data: {
+        reviewState: "PENDING_REVIEW",
+        submittedAt: new Date(),
+        reviewedAt: null,
+        reviewedByUserId: null,
+        reviewNote: null,
+      },
+      include: campaignIncludes,
+    });
+    await audit(tx, {
+      actorUserId: userId,
+      action: "ad_campaign.submitted_for_review",
+      targetType: "AdCampaign",
+      targetId: campaignId,
+      metadata: { name: updated.name },
+    });
+    return updated;
+  });
+  return campaignWithPerformance(row, undefined);
+}
+
 export async function advertiserPaymentAttempts(
   userId: string,
   campaignId: string,
@@ -368,7 +416,10 @@ export async function startAdvertiserMobilePayment(
   campaignId: string,
   input: AdMobilePaymentInput,
 ): Promise<AdPaymentAttemptView> {
-  await ownedCampaign(userId, campaignId);
+  const { campaign } = await ownedCampaign(userId, campaignId);
+  if (campaign.reviewState !== "APPROVED") {
+    badRequest("Advo must approve this campaign before it can be paid");
+  }
   return startCampaignMobilePayment(userId, campaignId, input);
 }
 

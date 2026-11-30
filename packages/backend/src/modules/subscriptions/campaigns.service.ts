@@ -1,6 +1,7 @@
 import type {
   AdCampaignCommercial,
   AdCampaignInput,
+  AdCampaignReviewInput,
 } from "@advo/contracts";
 import { prisma, type Prisma } from "@advo/db";
 import { audit } from "../../common/events.js";
@@ -15,6 +16,19 @@ const campaignIncludes = {
   advertiser: { select: { id: true, name: true } },
   payments: { orderBy: { createdAt: "desc" } },
 } as const;
+
+/**
+ * A campaign that went through self-service review cannot go live unapproved.
+ * Staff-authored campaigns never set `submittedAt` and are unaffected.
+ */
+function assertReviewApproved(campaign: {
+  reviewState: string;
+  submittedAt: Date | null;
+}) {
+  if (campaign.submittedAt && campaign.reviewState !== "APPROVED") {
+    badRequest("Approve the campaign review before activating it");
+  }
+}
 
 /** A campaign with a cash price cannot go live until the money is recorded. */
 async function assertPaidBeforeActivation(
@@ -162,6 +176,7 @@ export async function updateCampaign(adminUserId: string, campaignId: string, in
     : null;
   const row = await prisma.$transaction(async (tx) => {
     if (input.status === "ACTIVE") {
+      assertReviewApproved(existing);
       await assertPaidBeforeActivation(tx, {
         id: campaignId,
         cashDueTzs: commercial?.cashDueTzs ?? existing.cashDueTzs,
@@ -243,6 +258,7 @@ export async function setCampaignStatus(adminUserId: string, campaignId: string,
   }
   const row = await prisma.$transaction(async (tx) => {
     if (status === "ACTIVE") {
+      assertReviewApproved(existing);
       await assertPaidBeforeActivation(tx, existing);
     }
     await tx.adCampaign.update({
@@ -266,5 +282,61 @@ export async function setCampaignStatus(adminUserId: string, campaignId: string,
   });
   // A campaign write changes what every portal may be served next.
   bumpCampaignGeneration();
+  return campaignView(row);
+}
+
+/**
+ * Self-service campaigns waiting for Advo review, oldest submission first.
+ *
+ * Staff-authored campaigns never appear here: they were never submitted.
+ */
+export async function listCampaignsForReview() {
+  const rows = await prisma.adCampaign.findMany({
+    where: { reviewState: "PENDING_REVIEW" },
+    orderBy: [{ submittedAt: "asc" }, { createdAt: "asc" }],
+    take: 200,
+    include: campaignIncludes,
+  });
+  return rows.map(campaignView);
+}
+
+/**
+ * Approves or rejects a submitted campaign.
+ *
+ * Approval does not activate it: a priced campaign still needs its payment and
+ * an explicit activation, so review can never take money or go live by itself.
+ */
+export async function reviewCampaign(
+  adminUserId: string,
+  campaignId: string,
+  input: AdCampaignReviewInput,
+) {
+  const existing = await findCampaign(campaignId);
+  if (existing.reviewState !== "PENDING_REVIEW") {
+    badRequest("This campaign is not waiting for review");
+  }
+  const row = await prisma.$transaction(async (tx) => {
+    const updated = await tx.adCampaign.update({
+      where: { id: campaignId },
+      data: {
+        reviewState: input.decision === "approve" ? "APPROVED" : "REJECTED",
+        reviewedAt: new Date(),
+        reviewedByUserId: adminUserId,
+        reviewNote: input.note,
+      },
+      include: campaignIncludes,
+    });
+    await audit(tx, {
+      actorUserId: adminUserId,
+      action:
+        input.decision === "approve"
+          ? "ad_campaign.review_approved"
+          : "ad_campaign.review_rejected",
+      targetType: "AdCampaign",
+      targetId: campaignId,
+      metadata: { note: input.note },
+    });
+    return updated;
+  });
   return campaignView(row);
 }

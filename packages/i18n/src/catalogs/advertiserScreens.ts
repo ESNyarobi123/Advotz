@@ -76,6 +76,22 @@ export const advertiserScreensEn = {
   "advertiser.dashboard.confirmRenew": "Create renewal",
   "advertiser.dashboard.close": "Close",
   "advertiser.dashboard.renewed": "Renewal draft created: {name}.",
+  "advertiser.dashboard.renewReviewHint":
+    "The draft is created first. Submit it for review; payment opens after Advo approves it.",
+  "advertiser.dashboard.renewReviewBody":
+    "Advo checks the creative and targeting before the campaign can be paid or activated.",
+  "advertiser.dashboard.submitted": "{name} submitted for review.",
+  "advertiser.dashboard.submittingReview": "Submitting…",
+  "advertiser.dashboard.submitReview": "Submit for review",
+  "advertiser.dashboard.reviewPending": "Waiting for Advo review.",
+  "advertiser.dashboard.rejectedNote": "Advo rejected this draft: {note}",
+  "advertiser.dashboard.approvedPaid":
+    "Approved and paid. Advo will activate it.",
+  "advertiser.dashboard.payNow": "Pay now",
+  "advertiser.dashboard.payTitle": "Pay {name}",
+  "advertiser.dashboard.payHint":
+    "Payment is open after approval; Advo activates the campaign once it is confirmed.",
+  "advertiser.dashboard.pendingReviewChip": "{count} awaiting review",
   "advertiser.dashboard.paid": "Payment confirmed for {name}.",
   "advertiser.dashboard.paymentConfirmed":
     "Payment confirmed. Advo will review the campaign and activate it.",
@@ -94,6 +110,11 @@ export const advertiserScreensEn = {
     "Payment request sent. Approve the prompt on your phone.",
   "advertiser.dashboard.latestAttempt": "Latest request: {state} · {amount}",
   "advertiser.dashboard.checkStatus": "Check status",
+
+  "advertiser.review.NOT_SUBMITTED": "Draft",
+  "advertiser.review.PENDING_REVIEW": "In review",
+  "advertiser.review.APPROVED": "Approved",
+  "advertiser.review.REJECTED": "Rejected",
 
   "advertiser.paymentState.PAID": "Paid",
   "advertiser.paymentState.UNPAID": "Payment due",
@@ -178,6 +199,23 @@ export const advertiserScreensSw: Record<AdvertiserScreensEn, string> = {
   "advertiser.dashboard.confirmRenew": "Unda uhuishaji",
   "advertiser.dashboard.close": "Funga",
   "advertiser.dashboard.renewed": "Rasimu ya uhuishaji imeundwa: {name}.",
+  "advertiser.dashboard.renewReviewHint":
+    "Rasimu huundwa kwanza. Iwasilishe kwa ukaguzi; malipo hufunguka baada ya Advo kuidhinisha.",
+  "advertiser.dashboard.renewReviewBody":
+    "Advo hukagua ubunifu na walengwa kabla kampeni kulipwa au kuwezeshwa.",
+  "advertiser.dashboard.submitted": "{name} imewasilishwa kwa ukaguzi.",
+  "advertiser.dashboard.submittingReview": "Inawasilisha…",
+  "advertiser.dashboard.submitReview": "Wasilisha kwa ukaguzi",
+  "advertiser.dashboard.reviewPending": "Inasubiri ukaguzi wa Advo.",
+  "advertiser.dashboard.rejectedNote": "Advo ilikataa rasimu hii: {note}",
+  "advertiser.dashboard.approvedPaid":
+    "Imeidhinishwa na kulipwa. Advo itaiwezesha.",
+  "advertiser.dashboard.payNow": "Lipa sasa",
+  "advertiser.dashboard.payTitle": "Lipa {name}",
+  "advertiser.dashboard.payHint":
+    "Malipo hufunguka baada ya idhini; Advo huwezesha kampeni malipo yalipothibitishwa.",
+  "advertiser.dashboard.pendingReviewChip":
+    "{count} inasubiri ukaguzi",
   "advertiser.dashboard.paid": "Malipo yamethibitishwa kwa {name}.",
   "advertiser.dashboard.paymentConfirmed":
     "Malipo yamethibitishwa. Advo itakagua kampeni na kuiwezesha.",
@@ -196,6 +234,11 @@ export const advertiserScreensSw: Record<AdvertiserScreensEn, string> = {
     "Ombi la malipo limetumwa. Kubali kwenye simu yako.",
   "advertiser.dashboard.latestAttempt": "Ombi la mwisho: {state} · {amount}",
   "advertiser.dashboard.checkStatus": "Angalia hali",
+
+  "advertiser.review.NOT_SUBMITTED": "Rasimu",
+  "advertiser.review.PENDING_REVIEW": "Inakaguliwa",
+  "advertiser.review.APPROVED": "Imeidhinishwa",
+  "advertiser.review.REJECTED": "Imekataliwa",
 
   "advertiser.paymentState.PAID": "Imelipwa",
   "advertiser.paymentState.UNPAID": "Malipo yanadaiwa",

@@ -1594,6 +1594,26 @@ export const adminScreensEn = {
   "admin.adsRevenue.col.commission": "Commission",
   "admin.adsRevenue.col.campaigns": "Campaigns",
   "admin.campaigns.action.performance": "Performance",
+  "admin.campaigns.review.NOT_SUBMITTED": "Draft",
+  "admin.campaigns.review.PENDING_REVIEW": "In review",
+  "admin.campaigns.review.APPROVED": "Approved",
+  "admin.campaigns.review.REJECTED": "Rejected",
+  "admin.campaigns.review.queue": "Review queue ({count})",
+  "admin.campaigns.review.action": "Review",
+  "admin.campaigns.review.rejectAction": "Reject",
+  "admin.campaigns.review.rejectedNote": "Reviewer note: {note}",
+  "admin.campaigns.review.title": "Review {name}",
+  "admin.campaigns.review.description":
+    "Check the creative and targeting. Approval unlocks payment; nothing goes live from this dialog.",
+  "admin.campaigns.review.note": "Note to the advertiser",
+  "admin.campaigns.review.notePlaceholder":
+    "Required when rejecting; optional when approving.",
+  "admin.campaigns.review.rejectNeedsNote":
+    "Give a reason of at least 3 characters before rejecting.",
+  "admin.campaigns.review.approved": "{name} approved.",
+  "admin.campaigns.review.rejected": "{name} rejected.",
+  "admin.campaigns.review.approve": "Approve",
+  "admin.campaigns.review.reject": "Reject",
   "admin.campaigns.form.exploreCategory": "Explore category",
   "admin.campaigns.form.exploreCategoryHint":
     "Where this creative appears in Explore; the banner ignores it.",
@@ -5163,6 +5183,26 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.adsRevenue.col.commission": "Kamisheni",
   "admin.adsRevenue.col.campaigns": "Kampeni",
   "admin.campaigns.action.performance": "Utendaji",
+  "admin.campaigns.review.NOT_SUBMITTED": "Rasimu",
+  "admin.campaigns.review.PENDING_REVIEW": "Inakaguliwa",
+  "admin.campaigns.review.APPROVED": "Imeidhinishwa",
+  "admin.campaigns.review.REJECTED": "Imekataliwa",
+  "admin.campaigns.review.queue": "Foleni ya ukaguzi ({count})",
+  "admin.campaigns.review.action": "Kagua",
+  "admin.campaigns.review.rejectAction": "Kataa",
+  "admin.campaigns.review.rejectedNote": "Maelezo ya mkaguzi: {note}",
+  "admin.campaigns.review.title": "Kagua {name}",
+  "admin.campaigns.review.description":
+    "Kagua ubunifu na walengwa. Idhini hufungua malipo; hakuna kinachoanza kutoka dirisha hili.",
+  "admin.campaigns.review.note": "Maelezo kwa mtangazaji",
+  "admin.campaigns.review.notePlaceholder":
+    "Inahitajika unapokataa; hiari unapoidhinisha.",
+  "admin.campaigns.review.rejectNeedsNote":
+    "Weka sababu ya angalau herufi 3 kabla ya kukataa.",
+  "admin.campaigns.review.approved": "{name} imeidhinishwa.",
+  "admin.campaigns.review.rejected": "{name} imekataliwa.",
+  "admin.campaigns.review.approve": "Idhinisha",
+  "admin.campaigns.review.reject": "Kataa",
   "admin.campaigns.form.exploreCategory": "Kundi la Explore",
   "admin.campaigns.form.exploreCategoryHint":
     "Mahali ubunifu huu unaonekana kwenye Explore; bango haliathiriki.",

@@ -63,6 +63,20 @@ const PAYMENT_KEY = {
   NOT_BILLABLE: "advertiser.paymentState.NOT_BILLABLE",
 } as const;
 
+const REVIEW_TONE = {
+  NOT_SUBMITTED: "default",
+  PENDING_REVIEW: "warning",
+  APPROVED: "success",
+  REJECTED: "danger",
+} as const;
+
+const REVIEW_KEY = {
+  NOT_SUBMITTED: "advertiser.review.NOT_SUBMITTED",
+  PENDING_REVIEW: "advertiser.review.PENDING_REVIEW",
+  APPROVED: "advertiser.review.APPROVED",
+  REJECTED: "advertiser.review.REJECTED",
+} as const;
+
 function percent(value: number): string {
   if (value <= 0) return "0%";
   return `${(value * 100).toFixed(value >= 0.1 ? 1 : 2)}%`;
@@ -82,6 +96,9 @@ export function AdvertiserDashboardScreen() {
     `/advertiser/dashboard?days=${days}`,
   );
   const [renewTarget, setRenewTarget] = useState<AdvertiserCampaignView | null>(
+    null,
+  );
+  const [payTarget, setPayTarget] = useState<AdvertiserCampaignView | null>(
     null,
   );
   const [flash, setFlash] = useState<string | null>(null);
@@ -205,13 +222,22 @@ export function AdvertiserDashboardScreen() {
             </div>
 
             <Card className="gap-4 p-5 shadow-advo-card ring-1 ring-advo-border/70">
-              <div>
-                <h2 className="text-sm font-bold text-advo-text">
-                  {t("advertiser.dashboard.campaignsTitle")}
-                </h2>
-                <p className="mt-0.5 text-xs text-advo-muted">
-                  {t("advertiser.dashboard.campaignsHint")}
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-advo-text">
+                    {t("advertiser.dashboard.campaignsTitle")}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-advo-muted">
+                    {t("advertiser.dashboard.campaignsHint")}
+                  </p>
+                </div>
+                {report.totals.pendingReview > 0 ? (
+                  <StatusChip tone="warning">
+                    {t("advertiser.dashboard.pendingReviewChip", {
+                      count: report.totals.pendingReview,
+                    })}
+                  </StatusChip>
+                ) : null}
               </div>
 
               {report.campaigns.length === 0 ? (
@@ -232,7 +258,12 @@ export function AdvertiserDashboardScreen() {
                     <AdvertiserCampaignCard
                       campaign={campaign}
                       key={campaign.id}
+                      onPay={setPayTarget}
                       onRenew={setRenewTarget}
+                      onSubmitted={async (message) => {
+                        setFlash(message);
+                        await dashboard.reload();
+                      }}
                     />
                   ))}
                 </div>
@@ -241,12 +272,21 @@ export function AdvertiserDashboardScreen() {
 
             <RenewalModal
               campaign={renewTarget}
-              profile={report.advertiser}
               onClose={() => setRenewTarget(null)}
               onChanged={async (message) => {
                 setFlash(message);
                 await dashboard.reload();
               }}
+            />
+
+            <PaymentModal
+              campaign={payTarget}
+              onClose={() => setPayTarget(null)}
+              onPaid={async (message) => {
+                setFlash(message);
+                await dashboard.reload();
+              }}
+              profile={report.advertiser}
             />
           </>
         )}
@@ -258,11 +298,32 @@ export function AdvertiserDashboardScreen() {
 function AdvertiserCampaignCard({
   campaign,
   onRenew,
+  onPay,
+  onSubmitted,
 }: {
   campaign: AdvertiserCampaignView;
   onRenew: (campaign: AdvertiserCampaignView) => void;
+  onPay: (campaign: AdvertiserCampaignView) => void;
+  onSubmitted: (message: string) => Promise<void> | void;
 }) {
   const { t } = useI18n();
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  async function submit() {
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await api.post(`/advertiser/campaigns/${campaign.id}/submit`);
+      await onSubmitted(
+        t("advertiser.dashboard.submitted", { name: campaign.name }),
+      );
+    } catch (err) {
+      setSubmitError(errorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-advo-border bg-white p-4 shadow-xs">
@@ -282,6 +343,11 @@ function AdvertiserCampaignCard({
           <StatusChip tone={PAYMENT_TONE[campaign.paymentState]}>
             {t(PAYMENT_KEY[campaign.paymentState])}
           </StatusChip>
+          {campaign.reviewState !== "NOT_SUBMITTED" ? (
+            <StatusChip tone={REVIEW_TONE[campaign.reviewState]}>
+              {t(REVIEW_KEY[campaign.reviewState])}
+            </StatusChip>
+          ) : null}
         </div>
       </div>
 
@@ -319,30 +385,77 @@ function AdvertiserCampaignCard({
         </span>
       </div>
 
-      {campaign.renewalEligible ? (
-        <Button
-          className="self-start"
-          onPress={() => onRenew(campaign)}
-          size="sm"
-          type="button"
-          variant="outline"
-        >
-          <RefreshCw className="size-3.5" />
-          {t("advertiser.dashboard.renew")}
-        </Button>
+      {campaign.reviewState === "REJECTED" && campaign.reviewNote ? (
+        <Notice tone="danger">
+          {t("advertiser.dashboard.rejectedNote", {
+            note: campaign.reviewNote,
+          })}
+        </Notice>
       ) : null}
+
+      {campaign.reviewState === "PENDING_REVIEW" ? (
+        <p className="text-[11px] font-semibold text-[#b45309]">
+          {t("advertiser.dashboard.reviewPending")}
+        </p>
+      ) : null}
+      {campaign.reviewState === "APPROVED" &&
+      campaign.paymentState === "PAID" ? (
+        <p className="text-[11px] font-semibold text-[#2f7d4f]">
+          {t("advertiser.dashboard.approvedPaid")}
+        </p>
+      ) : null}
+      {submitError ? <Notice tone="danger">{submitError}</Notice> : null}
+
+      <div className="mt-auto flex flex-wrap items-center gap-1.5">
+        {campaign.status === "DRAFT" &&
+        (campaign.reviewState === "NOT_SUBMITTED" ||
+          campaign.reviewState === "REJECTED") ? (
+          <Button
+            isDisabled={submitting}
+            onPress={() => void submit()}
+            size="sm"
+            type="button"
+            variant="primary"
+          >
+            {submitting
+              ? t("advertiser.dashboard.submittingReview")
+              : t("advertiser.dashboard.submitReview")}
+          </Button>
+        ) : null}
+        {campaign.reviewState === "APPROVED" &&
+        campaign.paymentState === "UNPAID" ? (
+          <Button
+            onPress={() => onPay(campaign)}
+            size="sm"
+            type="button"
+            variant="primary"
+          >
+            <Wallet className="size-3.5" />
+            {t("advertiser.dashboard.payNow")}
+          </Button>
+        ) : null}
+        {campaign.renewalEligible ? (
+          <Button
+            onPress={() => onRenew(campaign)}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <RefreshCw className="size-3.5" />
+            {t("advertiser.dashboard.renew")}
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }
 
 function RenewalModal({
   campaign,
-  profile,
   onClose,
   onChanged,
 }: {
   campaign: AdvertiserCampaignView | null;
-  profile: AdvertiserProfile;
   onClose: () => void;
   onChanged: (message: string) => Promise<void> | void;
 }) {
@@ -380,6 +493,23 @@ function RenewalModal({
     }
   }
 
+  async function submitCreated() {
+    if (!created) return;
+    setPending(true);
+    setError(null);
+    try {
+      await api.post(`/advertiser/campaigns/${created.id}/submit`);
+      await onChanged(
+        t("advertiser.dashboard.submitted", { name: created.name }),
+      );
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <Modal.Root state={overlay}>
       <Modal.Backdrop>
@@ -393,7 +523,7 @@ function RenewalModal({
               </Modal.Heading>
               <p className="mt-1 text-xs text-advo-muted">
                 {created
-                  ? t("advertiser.dashboard.renewPayHint")
+                  ? t("advertiser.dashboard.renewReviewHint")
                   : t("advertiser.dashboard.renewHint")}
               </p>
             </Modal.Header>
@@ -401,16 +531,31 @@ function RenewalModal({
               {error ? <Notice tone="danger">{error}</Notice> : null}
 
               {created ? (
-                <RenewalPayment
-                  campaign={created}
-                  profile={profile}
-                  onPaid={async () => {
-                    await onChanged(
-                      t("advertiser.dashboard.paid", { name: created.name }),
-                    );
-                    onClose();
-                  }}
-                />
+                <div className="space-y-4">
+                  <Notice tone="success">
+                    {t("advertiser.dashboard.renewed", {
+                      name: created.name,
+                    })}
+                  </Notice>
+                  <p className="text-xs text-advo-muted">
+                    {t("advertiser.dashboard.renewReviewBody")}
+                  </p>
+                  <div className="flex items-center justify-end gap-2">
+                    <Button type="button" variant="ghost" onPress={onClose}>
+                      {t("advertiser.dashboard.close")}
+                    </Button>
+                    <Button
+                      isDisabled={pending}
+                      onPress={() => void submitCreated()}
+                      type="button"
+                      variant="primary"
+                    >
+                      {pending
+                        ? t("advertiser.dashboard.submittingReview")
+                        : t("advertiser.dashboard.submitReview")}
+                    </Button>
+                  </div>
+                </div>
               ) : (
                 <ResourceView resource={quote}>
                   {(terms) => (
@@ -505,7 +650,61 @@ function RenewalModal({
   );
 }
 
-function RenewalPayment({
+function PaymentModal({
+  campaign,
+  profile,
+  onClose,
+  onPaid,
+}: {
+  campaign: AdvertiserCampaignView | null;
+  profile: AdvertiserProfile;
+  onClose: () => void;
+  onPaid: (message: string) => Promise<void> | void;
+}) {
+  const { t } = useI18n();
+  const overlay = useOverlayState({
+    isOpen: campaign !== null,
+    onOpenChange: (next) => (!next ? onClose() : undefined),
+  });
+
+  return (
+    <Modal.Root state={overlay}>
+      <Modal.Backdrop>
+        <Modal.Container size="lg">
+          <Modal.Dialog className="bg-white">
+            <Modal.Header>
+              <Modal.Heading className="text-base font-black text-advo-text">
+                {t("advertiser.dashboard.payTitle", {
+                  name: campaign?.name ?? "",
+                })}
+              </Modal.Heading>
+              <p className="mt-1 text-xs text-advo-muted">
+                {t("advertiser.dashboard.payHint")}
+              </p>
+            </Modal.Header>
+            <Modal.Body>
+              {campaign ? (
+                <CampaignPaymentBody
+                  campaign={campaign}
+                  profile={profile}
+                  onPaid={async () => {
+                    await onPaid(
+                      t("advertiser.dashboard.paid", { name: campaign.name }),
+                    );
+                    onClose();
+                  }}
+                />
+              ) : null}
+            </Modal.Body>
+            <Modal.CloseTrigger aria-label={t("advertiser.dashboard.close")} />
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal.Root>
+  );
+}
+
+function CampaignPaymentBody({
   campaign,
   profile,
   onPaid,

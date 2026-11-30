@@ -27,6 +27,7 @@ import {
 } from "@advo/contracts";
 import {
   BarChart3,
+  Check,
   Clock,
   Megaphone,
   Pause,
@@ -37,6 +38,7 @@ import {
   Search,
   Sparkles,
   Square,
+  X,
 } from "lucide-react";
 import {
   Field,
@@ -109,6 +111,23 @@ const PAYMENT_KEY = {
   NOT_BILLABLE: "admin.campaigns.payment.notBillable",
 } as const;
 
+const REVIEW_TONE: Record<
+  AdCampaignView["reviewState"],
+  "success" | "warning" | "default" | "danger"
+> = {
+  NOT_SUBMITTED: "default",
+  PENDING_REVIEW: "warning",
+  APPROVED: "success",
+  REJECTED: "danger",
+};
+
+const REVIEW_KEY = {
+  NOT_SUBMITTED: "admin.campaigns.review.NOT_SUBMITTED",
+  PENDING_REVIEW: "admin.campaigns.review.PENDING_REVIEW",
+  APPROVED: "admin.campaigns.review.APPROVED",
+  REJECTED: "admin.campaigns.review.REJECTED",
+} as const;
+
 const THEME_PREVIEW: Record<AdTheme, string> = {
   cafe: "linear-gradient(135deg, #dce4d3, #82976f)",
   tech: "linear-gradient(135deg, #ddd6ed, #76628e)",
@@ -132,6 +151,8 @@ export function AdminCampaignsScreen() {
   const [performanceTarget, setPerformanceTarget] = useState<
     AdCampaignView | null
   >(null);
+  const [reviewTarget, setReviewTarget] = useState<AdCampaignView | null>(null);
+  const [reviewOnly, setReviewOnly] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
 
   const rows = campaigns.data ?? [];
@@ -142,19 +163,22 @@ export function AdminCampaignsScreen() {
       active: rows.filter((r) => r.status === "ACTIVE").length,
       draft: rows.filter((r) => r.status === "DRAFT").length,
       banner: rows.filter((r) => r.placements.includes("ads.banner")).length,
+      pendingReview: rows.filter((r) => r.reviewState === "PENDING_REVIEW")
+        .length,
     };
   }, [rows]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return rows;
-    return rows.filter((row) =>
-      [row.name, row.creative.business, row.creative.title]
+    return rows.filter((row) => {
+      if (reviewOnly && row.reviewState !== "PENDING_REVIEW") return false;
+      if (!needle) return true;
+      return [row.name, row.creative.business, row.creative.title]
         .join(" ")
         .toLowerCase()
-        .includes(needle),
-    );
-  }, [rows, query]);
+        .includes(needle);
+    });
+  }, [rows, query, reviewOnly]);
 
   async function afterChange(message: string) {
     setFlash(message);
@@ -229,11 +253,23 @@ export function AdminCampaignsScreen() {
       </div>
 
       <Card className="gap-4 p-5 shadow-advo-card ring-1 ring-advo-border/70">
-        <SectionHeader
-          icon={<Search />}
-          iconTone="violet"
-          title={t("admin.campaigns.search.title")}
-        />
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <SectionHeader
+            icon={<Search />}
+            iconTone="violet"
+            title={t("admin.campaigns.search.title")}
+          />
+          <Button
+            onPress={() => setReviewOnly((prev) => !prev)}
+            size="sm"
+            type="button"
+            variant={reviewOnly ? "primary" : "outline"}
+          >
+            {t("admin.campaigns.review.queue", {
+              count: stats.pendingReview,
+            })}
+          </Button>
+        </div>
         <Input
           aria-label={t("admin.campaigns.search.label")}
           placeholder={t("admin.campaigns.search.placeholder")}
@@ -280,6 +316,7 @@ export function AdminCampaignsScreen() {
                   onEdit={setFormTarget}
                   onPayment={setPaymentTarget}
                   onPerformance={setPerformanceTarget}
+                  onReview={setReviewTarget}
                   onReason={(kind, target) =>
                     setReasonTarget({ kind, campaign: target })
                   }
@@ -311,6 +348,12 @@ export function AdminCampaignsScreen() {
             : null
         }
         onClose={() => setPerformanceTarget(null)}
+      />
+
+      <CampaignReviewModal
+        campaign={reviewTarget}
+        onClose={() => setReviewTarget(null)}
+        onReviewed={afterChange}
       />
 
       <ReasonDialog
@@ -391,12 +434,14 @@ function CampaignCard({
   onEdit,
   onPayment,
   onPerformance,
+  onReview,
   onReason,
 }: {
   campaign: AdCampaignView;
   onEdit: (campaign: AdCampaignView) => void;
   onPayment: (campaign: AdCampaignView) => void;
   onPerformance: (campaign: AdCampaignView) => void;
+  onReview: (campaign: AdCampaignView) => void;
   onReason: (
     kind: "end" | "activate" | "pause" | "refund",
     campaign: AdCampaignView,
@@ -505,7 +550,20 @@ function CampaignCard({
           <StatusChip tone={PAYMENT_TONE[campaign.paymentState]}>
             {t(PAYMENT_KEY[campaign.paymentState])}
           </StatusChip>
+          {campaign.reviewState !== "NOT_SUBMITTED" ? (
+            <StatusChip tone={REVIEW_TONE[campaign.reviewState]}>
+              {t(REVIEW_KEY[campaign.reviewState])}
+            </StatusChip>
+          ) : null}
         </div>
+      ) : null}
+
+      {campaign.reviewState === "REJECTED" && campaign.reviewNote ? (
+        <p className="text-[11px] font-semibold text-[#b3261e]">
+          {t("admin.campaigns.review.rejectedNote", {
+            note: campaign.reviewNote,
+          })}
+        </p>
       ) : null}
 
       <p className="text-[11px] text-advo-muted">
@@ -589,6 +647,28 @@ function CampaignCard({
           <BarChart3 className="size-3.5" />
           {t("admin.campaigns.action.performance")}
         </Button>
+        {campaign.reviewState === "PENDING_REVIEW" ? (
+          <>
+            <Button
+              onPress={() => onReview(campaign)}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              <Check className="size-3.5" />
+              {t("admin.campaigns.review.action")}
+            </Button>
+            <Button
+              onPress={() => onReview(campaign)}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              <X className="size-3.5" />
+              {t("admin.campaigns.review.rejectAction")}
+            </Button>
+          </>
+        ) : null}
         <Button
           className="ml-auto"
           isDisabled={ended}
@@ -909,6 +989,130 @@ function PaymentModal({
                   </Button>
                 </div>
               </form>
+            </Modal.Body>
+            <Modal.CloseTrigger aria-label={t("admin.plans.dialog.cancel")} />
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal.Root>
+  );
+}
+
+function CampaignReviewModal({
+  campaign,
+  onClose,
+  onReviewed,
+}: {
+  campaign: AdCampaignView | null;
+  onClose: () => void;
+  onReviewed: (message: string) => Promise<void> | void;
+}) {
+  const { t } = useI18n();
+  const overlay = useOverlayState({
+    isOpen: campaign !== null,
+    onOpenChange: (next) => (!next ? onClose() : undefined),
+  });
+  const [note, setNote] = useState("");
+  const [pending, setPending] = useState<"approve" | "reject" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNote("");
+    setError(null);
+    setPending(null);
+  }, [campaign?.id]);
+
+  async function decide(decision: "approve" | "reject") {
+    if (!campaign) return;
+    if (decision === "reject" && note.trim().length < 3) {
+      setError(t("admin.campaigns.review.rejectNeedsNote"));
+      return;
+    }
+    setPending(decision);
+    setError(null);
+    try {
+      await api.post(`/admin/campaigns/${campaign.id}/review`, {
+        decision,
+        note: note.trim() || null,
+      });
+      await onReviewed(
+        decision === "approve"
+          ? t("admin.campaigns.review.approved", { name: campaign.name })
+          : t("admin.campaigns.review.rejected", { name: campaign.name }),
+      );
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <Modal.Root state={overlay}>
+      <Modal.Backdrop>
+        <Modal.Container size="md">
+          <Modal.Dialog className="bg-white">
+            <Modal.Header>
+              <Modal.Heading className="text-base font-black text-advo-text">
+                {t("admin.campaigns.review.title", {
+                  name: campaign?.name ?? "",
+                })}
+              </Modal.Heading>
+              <p className="mt-1 text-xs text-advo-muted">
+                {t("admin.campaigns.review.description")}
+              </p>
+            </Modal.Header>
+            <Modal.Body>
+              {campaign ? (
+                <div className="mb-3 rounded-xl bg-[#F5F7FA] p-3 text-xs">
+                  <p className="font-bold text-advo-text">
+                    {campaign.creative.business} · {campaign.creative.title}
+                  </p>
+                  <p className="mt-0.5 text-advo-muted">
+                    {campaign.creative.description}
+                  </p>
+                </div>
+              ) : null}
+              <label className="block">
+                <span className="text-xs font-bold text-advo-text">
+                  {t("admin.campaigns.review.note")}
+                </span>
+                <textarea
+                  className="mt-1.5 min-h-24 w-full rounded-xl border border-[#DFE5EC] bg-white px-3 py-2 text-sm"
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t("admin.campaigns.review.notePlaceholder")}
+                  value={note}
+                />
+              </label>
+              {error ? (
+                <div className="mt-2">
+                  <Notice tone="danger">{error}</Notice>
+                </div>
+              ) : null}
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+                <Button type="button" variant="ghost" onPress={onClose}>
+                  {t("admin.plans.dialog.cancel")}
+                </Button>
+                <Button
+                  isDisabled={pending !== null}
+                  onPress={() => void decide("reject")}
+                  type="button"
+                  variant="danger-soft"
+                >
+                  <X className="size-3.5" />
+                  {t("admin.campaigns.review.reject")}
+                </Button>
+                <Button
+                  isDisabled={pending !== null}
+                  onPress={() => void decide("approve")}
+                  type="button"
+                  variant="primary"
+                >
+                  <Check className="size-3.5" />
+                  {t("admin.campaigns.review.approve")}
+                </Button>
+              </div>
             </Modal.Body>
             <Modal.CloseTrigger aria-label={t("admin.plans.dialog.cancel")} />
           </Modal.Dialog>

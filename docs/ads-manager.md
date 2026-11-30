@@ -305,11 +305,35 @@ period is a later refinement.
   product was removed is reported under "No catalogue product" rather than
   silently dropped.
 
+## Implemented: self-service campaign review (Phase Two, slice 12)
+
+- A renewal an advertiser creates is a **draft awaiting submission**: it has
+  `reviewState = NOT_SUBMITTED`. The advertiser submits it from its card or the
+  renewal dialog; it then becomes `PENDING_REVIEW` and appears in the admin
+  review queue.
+- Advo approves or rejects with an optional note (a rejection requires one).
+  A rejected draft can be resubmitted after the advertiser adjusts it; approval
+  clears the old note.
+- **Approval unlocks payment.** An advertiser cannot send a mobile-money prompt
+  for a campaign that is not `APPROVED`, so Advo never collects for creative it
+  has not seen.
+- **Approval never activates by itself.** Activation still requires the payment
+  and an explicit admin action. A self-service campaign (`submittedAt` set) that
+  is not `APPROVED` is refused by `setCampaignStatus`/`updateCampaign` with a
+  clear error; staff-authored campaigns are not gated because they were never
+  submitted.
+- Admin → Ad campaigns shows a review chip on every card, a "Review queue (n)"
+  filter, and a review dialog with approve/reject and the note. The advertiser
+  dashboard shows the state, the rejection note, a submit button, and a "Pay
+  now" button only once approved.
+- The advertiser dashboard totals include pending reviews, so the queue is
+  visible without opening every campaign.
+
 ## Next slices (in order)
 
-1. **Approval workflow** — a self-service renewal is a draft today; the next
-   step is a review queue with approve/reject and creative changes.
-2. **Advertiser self-service new bookings** — renewals work today; a new
+1. **Advertiser self-service new bookings** — renewals work today; a new
    campaign still starts with Advo staff.
-3. **Promotions feed mixing** — paid Promotions campaigns already enter the
+2. **Promotions feed mixing** — paid Promotions campaigns already enter the
    Explore feed; the remaining gap is the Promotions channel's own surface.
+3. **Roles and permissions matrix** — add advertiser-scoped support and
+   per-role limits on what each dashboard may change.

@@ -1811,6 +1811,15 @@ model AdCampaign {
   durationDays    Int?
   /// Whether the premium/first placement was bought.
   premiumPlacement Boolean         @default(false)
+  /**
+   * Self-service campaigns pass through Advo review before they may go live.
+   * Staff-authored campaigns stay `NOT_SUBMITTED` and are not gated by this.
+   */
+  reviewState     AdCampaignReviewState @default(NOT_SUBMITTED)
+  submittedAt     DateTime?
+  reviewedAt      DateTime?
+  reviewedByUserId String?         @db.Uuid
+  reviewNote      String?
   /// The Advo Partner whose referral produced the sale, when there is one.
   partnerResellerId String?        @db.Uuid
   partnerReseller   Reseller?      @relation(fields: [partnerResellerId], references: [id], onDelete: SetNull)
@@ -1840,6 +1849,7 @@ model AdCampaign {
   partnerCommissions AdPartnerCommission[]
 
   @@index([status, startsAt, endsAt])
+  @@index([reviewState, submittedAt])
   @@index([placements])
   @@index([advertiserId, createdAt])
   @@index([partnerResellerId])
@@ -2246,4 +2256,11 @@ model AdPartnerCommission {
 
   @@index([partnerResellerId, state])
   @@index([state, availableAt])
+}
+
+enum AdCampaignReviewState {
+  NOT_SUBMITTED
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
 }

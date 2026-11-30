@@ -783,6 +783,10 @@ export function campaignView(
     creditAppliedTzs: row.creditAppliedTzs?.toString() ?? null,
     discounts: row.discountSnapshot as unknown as AdCampaignView["discounts"],
     agreedAt: row.agreedAt?.toISOString() ?? null,
+    reviewState: row.reviewState,
+    submittedAt: row.submittedAt?.toISOString() ?? null,
+    reviewedAt: row.reviewedAt?.toISOString() ?? null,
+    reviewNote: row.reviewNote,
     paymentState,
     payments,
   };

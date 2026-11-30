@@ -40,6 +40,8 @@ export type AdvertiserDashboard = {
   totals: {
     campaigns: number;
     active: number;
+    /** Self-service campaigns waiting on Advo review. */
+    pendingReview: number;
     impressions: number;
     uniqueViewers: number;
     clicks: number;

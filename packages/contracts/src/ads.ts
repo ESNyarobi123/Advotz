@@ -255,6 +255,37 @@ export type AgreedDiscount = {
   source: "PARTNER" | "RULE";
 };
 
+/** Review position of a self-service campaign. */
+export const AD_CAMPAIGN_REVIEW_STATES = [
+  "NOT_SUBMITTED",
+  "PENDING_REVIEW",
+  "APPROVED",
+  "REJECTED",
+] as const;
+export type AdCampaignReviewState =
+  (typeof AD_CAMPAIGN_REVIEW_STATES)[number];
+export const adCampaignReviewStateSchema = z.enum(AD_CAMPAIGN_REVIEW_STATES);
+
+export const adCampaignReviewSchema = z
+  .object({
+    decision: z.enum(["approve", "reject"]),
+    note: z.string().trim().max(500).nullable().default(null),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (
+      value.decision === "reject" &&
+      (!value.note || value.note.trim().length < 3)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["note"],
+        message: "Give a reason when rejecting a campaign",
+      });
+    }
+  });
+export type AdCampaignReviewInput = z.infer<typeof adCampaignReviewSchema>;
+
 /** One campaign as the admin screens read it back. */
 export type AdCampaignView = {
   id: string;
@@ -283,6 +314,10 @@ export type AdCampaignView = {
   creditAppliedTzs: string | null;
   discounts: AgreedDiscount[];
   agreedAt: string | null;
+  reviewState: AdCampaignReviewState;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
   paymentState: AdCampaignPaymentState;
   payments: AdCampaignPaymentView[];
 };

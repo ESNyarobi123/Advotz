@@ -3,6 +3,7 @@ import {
   adAnalyticsQuerySchema,
   adBannerSlotInputSchema,
   adCampaignPaymentInputSchema,
+  adCampaignReviewSchema,
   adPartnerCodeInputSchema,
   adPartnerCommissionStateSchema,
   adPartnerPolicyInputSchema,
@@ -185,6 +186,8 @@ import {
   createCampaign,
   deleteCampaign,
   listCampaigns,
+  listCampaignsForReview,
+  reviewCampaign,
   setCampaignStatus,
   updateCampaign,
 } from "../subscriptions/campaigns.service.js";
@@ -575,6 +578,25 @@ export class AdminController {
   @Get("campaigns")
   campaigns() {
     return listCampaigns();
+  }
+
+  /** Self-service campaigns waiting for approval, oldest first. */
+  @Get("campaigns/review-queue")
+  campaignsForReview() {
+    return listCampaignsForReview();
+  }
+
+  @Post("campaigns/:id/review")
+  reviewCampaignRoute(
+    @CurrentUser() a: RequestActor,
+    @Param("id") campaignId: string,
+    @Body() body: unknown,
+  ) {
+    return reviewCampaign(
+      a.id,
+      id(campaignId),
+      parse(adCampaignReviewSchema, body),
+    );
   }
 
   @Post("campaigns")
