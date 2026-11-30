@@ -1719,6 +1719,7 @@ model PromotionRequest {
 
   site     Site     @relation(fields: [siteId, resellerId], references: [id, resellerId], onDelete: Cascade)
   reseller Reseller @relation(fields: [resellerId], references: [id], onDelete: Restrict)
+  campaign AdCampaign?
 
   @@index([siteId, state, createdAt])
   @@index([resellerId, createdAt])
@@ -1783,6 +1784,9 @@ model AdCampaign {
   productKey      String?
   /// Which Explore feed this campaign's `ads.explore` creative belongs to.
   exploreCategory AdExploreCategory?
+  /// The guest lead this campaign was converted from, when it came from one.
+  promotionRequestId String?        @unique @db.Uuid
+  promotionRequest   PromotionRequest? @relation(fields: [promotionRequestId], references: [id], onDelete: SetNull)
   durationDays    Int?
   /// Whether the premium/first placement was bought.
   premiumPlacement Boolean         @default(false)

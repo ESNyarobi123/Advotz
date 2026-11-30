@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Button, Card, Input } from "@heroui/react";
+import { Button, Card, Input, Modal, useOverlayState } from "@heroui/react";
 import { formatDateTime, formatTzs } from "@advo/api-client";
 import { AdvoKpi, Notice, SoftIcon, StatusChip } from "@advo/ui";
 import {
@@ -11,13 +11,14 @@ import {
   MapPin,
   Megaphone,
   Phone,
+  Rocket,
   Search,
   UserCheck,
   XCircle,
 } from "lucide-react";
 import { PageHero, ResourceView, SectionHeader } from "@/features/common/components";
 import { ReasonDialog } from "@/features/common/reason-dialog";
-import { api } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
 
@@ -95,6 +96,9 @@ export function AdminPromotionsScreen() {
     kind: "REJECTED" | "VOID";
     row: PromotionRow;
   } | null>(null);
+  const [convertTarget, setConvertTarget] = useState<PromotionRow | null>(null);
+  const [convertPending, setConvertPending] = useState(false);
+  const [convertError, setConvertError] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
   const update = useAction(
@@ -136,6 +140,35 @@ export function AdminPromotionsScreen() {
     setFlash(message);
     await promotions.reload();
   }
+
+  async function convert() {
+    if (!convertTarget) return;
+    setConvertPending(true);
+    setConvertError(null);
+    try {
+      await api.post(`/admin/promotions/${convertTarget.id}/convert`);
+      await afterChange(
+        t("admin.promotions.convert.success", {
+          business: convertTarget.business,
+        }),
+      );
+      setConvertTarget(null);
+    } catch (err) {
+      setConvertError(errorMessage(err));
+    } finally {
+      setConvertPending(false);
+    }
+  }
+
+  const convertOverlay = useOverlayState({
+    isOpen: convertTarget !== null,
+    onOpenChange: (next) => {
+      if (!next) {
+        setConvertTarget(null);
+        setConvertError(null);
+      }
+    },
+  });
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-6 pb-4">
@@ -226,6 +259,7 @@ export function AdminPromotionsScreen() {
                   key={row.id}
                   onComplete={() => void update.run(row.id, "COMPLETED")}
                   onContacted={() => void update.run(row.id, "CONTACTED")}
+                  onConvert={() => setConvertTarget(row)}
                   onReason={(kind) => setReasonTarget({ kind, row })}
                   row={row}
                   pending={update.pending}
@@ -264,6 +298,70 @@ export function AdminPromotionsScreen() {
           );
         }}
       />
+
+      <Modal.Root state={convertOverlay}>
+        <Modal.Backdrop>
+          <Modal.Container size="md">
+            <Modal.Dialog className="bg-white">
+              <Modal.Header>
+                <Modal.Heading className="text-base font-black text-advo-text">
+                  {t("admin.promotions.convert.title", {
+                    business: convertTarget?.business ?? "",
+                  })}
+                </Modal.Heading>
+                <p className="mt-1 text-xs text-advo-muted">
+                  {t("admin.promotions.convert.description")}
+                </p>
+              </Modal.Header>
+              <Modal.Body>
+                {convertTarget ? (
+                  <div className="space-y-1 rounded-xl bg-[#F5F7FA] p-3 text-sm">
+                    <p className="font-bold text-advo-text">
+                      {convertTarget.business}
+                    </p>
+                    <p className="text-xs text-advo-muted">
+                      {convertTarget.packageCode} ·{" "}
+                      {convertTarget.durationLabel} ·{" "}
+                      {formatTzs(convertTarget.priceTzs)}
+                    </p>
+                    <p className="text-xs text-advo-muted">
+                      {convertTarget.reseller.businessName}
+                      {convertTarget.site ? ` · ${convertTarget.site.name}` : ""}
+                    </p>
+                  </div>
+                ) : null}
+                <p className="mt-3 text-xs text-advo-muted">
+                  {t("admin.promotions.convert.note")}
+                </p>
+                {convertError ? (
+                  <div className="mt-3">
+                    <Notice tone="danger">{convertError}</Notice>
+                  </div>
+                ) : null}
+                <div className="mt-4 flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onPress={() => setConvertTarget(null)}
+                  >
+                    {t("admin.plans.dialog.cancel")}
+                  </Button>
+                  <Button
+                    isDisabled={convertPending}
+                    type="button"
+                    variant="primary"
+                    onPress={() => void convert()}
+                  >
+                    <Rocket className="size-4" />
+                    {t("admin.promotions.convert.confirm")}
+                  </Button>
+                </div>
+              </Modal.Body>
+              <Modal.CloseTrigger aria-label={t("admin.plans.dialog.cancel")} />
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal.Root>
     </div>
   );
 }
@@ -273,12 +371,14 @@ function PromotionCard({
   pending,
   onContacted,
   onComplete,
+  onConvert,
   onReason,
 }: {
   row: PromotionRow;
   pending: boolean;
   onContacted: () => void;
   onComplete: () => void;
+  onConvert: () => void;
   onReason: (kind: "REJECTED" | "VOID") => void;
 }) {
   const { t } = useI18n();
@@ -333,11 +433,15 @@ function PromotionCard({
 
       {open ? (
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--advo-border)] pt-3.5">
+          <Button isDisabled={pending} onPress={onConvert} size="sm" type="button" variant="primary">
+            <Rocket className="size-3.5" />
+            {t("admin.promotions.action.convert")}
+          </Button>
           <Button isDisabled={pending || row.state === "CONTACTED"} onPress={onContacted} size="sm" type="button" variant="outline">
             <Phone className="size-3.5" />
             {t("admin.promotions.action.contacted")}
           </Button>
-          <Button isDisabled={pending} onPress={onComplete} size="sm" type="button" variant="primary">
+          <Button isDisabled={pending} onPress={onComplete} size="sm" type="button" variant="outline">
             <CheckCircle2 className="size-3.5" />
             {t("admin.promotions.action.completed")}
           </Button>

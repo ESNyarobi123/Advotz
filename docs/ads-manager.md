@@ -187,13 +187,28 @@ period is a later refinement.
   the latest attempt and its provider reference, and offers "Check status".
   Recording an offline payment remains available below it.
 
+## Implemented: promotion lead conversion (Phase Two, slice 7)
+
+- An Admin can convert an accepted guest promotion lead from the Promotions
+  screen into a **draft** banner campaign.
+- The lead's business becomes (or reuses) an `Advertiser` row — matched by
+  phone, email or business name — so the same business is never duplicated.
+- The campaign carries the lead's package duration and targets that lead's
+  hotspot. It is created at the price the guest was quoted, and **conversion is
+  refused** if the catalogue no longer matches that price, so nothing is
+  silently repriced.
+- The lead is marked `COMPLETED` and the campaign points back at it
+  (`promotionRequestId`); converting the same lead twice is refused.
+- The banner catalogue now sells the lead form's 21/90/180/270/365-day
+  durations alongside 7/14/30, seeded from the promotion package prices.
+- Nothing is charged by conversion: the admin records the payment and activates
+  the draft through the campaign screen.
+
 ## Next slices (in order)
 
-1. **Promotion request → campaign conversion** — the existing lead form becomes
-   the entry point to a paid, approved campaign without duplicating listings.
-2. **Advertiser accounts and self-service** — registration, ownership
+1. **Advertiser accounts and self-service** — registration, ownership
    verification, dashboard and renewals.
-3. **Partner referral commissions** — referral codes, commission policies per
+2. **Partner referral commissions** — referral codes, commission policies per
    partner package, free credits and reversals.
-4. **Analytics** — impression/click events (real visibility, not seven per page
+3. **Analytics** — impression/click events (real visibility, not seven per page
    view), campaign performance and the revenue dashboard.

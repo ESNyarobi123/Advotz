@@ -209,6 +209,13 @@ export type AdPaymentAttemptView = {
   createdAt: string;
 };
 
+/** The result of turning a guest promotion lead into a campaign. */
+export type PromotionConversion = {
+  requestId: string;
+  advertiser: { id: string; name: string };
+  campaign: AdCampaignView;
+};
+
 export type AdCampaignPaymentView = {
   id: string;
   amountTzs: string;
@@ -260,6 +267,8 @@ export type AdCampaignView = {
   advertiser: { id: string; name: string } | null;
   productKey: string | null;
   exploreCategory: AdExploreCategory | null;
+  /** The guest promotion lead this campaign came from, when it came from one. */
+  promotionRequestId: string | null;
   durationDays: number | null;
   premiumPlacement: boolean;
   partnerResellerId: string | null;

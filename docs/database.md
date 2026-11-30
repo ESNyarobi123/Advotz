@@ -19,6 +19,7 @@ PostgreSQL 16 with Prisma 6.19. The schema is `packages/db/prisma/schema.prisma`
 | `20261129160000_ad_banner_slots` | `AdBannerSlot` (per-hotspot banner positions) with the `AdBannerSlot_no_overlap` exclusion constraint; enables `btree_gist` |
 | `20261129170000_ad_explore_placement` | `AdCampaign.exploreCategory` (`AdExploreCategory`) so a featured campaign belongs to one Explore feed |
 | `20261129180000_ad_payment_attempts` | `AdPaymentAttempt`: one Snippe mobile-money prompt per campaign, with a partial unique index for one in-flight request |
+| `20261130090000_promotion_conversion` | `AdCampaign.promotionRequestId` (a lead converts once) and the 21/90/180/270/365-day banner rates the lead form sells |
 
 Apply them with `pnpm db:migrate:deploy`. In Docker, the one-shot `migrate` service runs this before the API starts. `GET /health/ready` reports `database: "unmigrated"` (HTTP 503) when no finished migration is recorded.
 

@@ -815,8 +815,17 @@ export const adminScreensEn = {
   "admin.promotions.reason": "Reason",
   "admin.promotions.action.contacted": "Mark contacted",
   "admin.promotions.action.completed": "Mark completed",
+  "admin.promotions.action.convert": "Convert to campaign",
   "admin.promotions.action.rejected": "Reject",
   "admin.promotions.action.void": "Void",
+  "admin.promotions.convert.title": "Convert “{business}” to a campaign",
+  "admin.promotions.convert.description":
+    "This creates the advertiser (or reuses the one with the same phone) and a draft banner campaign at the quoted price.",
+  "admin.promotions.convert.note":
+    "The campaign starts as a draft. Record its payment, then activate it; nothing is charged here.",
+  "admin.promotions.convert.confirm": "Create draft campaign",
+  "admin.promotions.convert.success":
+    "“{business}” converted. Record the payment, then activate the draft campaign.",
   "admin.promotions.dialog.rejectTitle": "Reject “{name}”",
   "admin.promotions.dialog.voidTitle": "Void “{name}”",
   "admin.promotions.dialog.reason": "Reason",
@@ -4224,8 +4233,17 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.promotions.reason": "Sababu",
   "admin.promotions.action.contacted": "Weka imewasiliana",
   "admin.promotions.action.completed": "Weka imekamilika",
+  "admin.promotions.action.convert": "Geuza kuwa kampeni",
   "admin.promotions.action.rejected": "Kataa",
   "admin.promotions.action.void": "Batilisha",
+  "admin.promotions.convert.title": "Geuza “{business}” kuwa kampeni",
+  "admin.promotions.convert.description":
+    "Hii inaunda mtangazaji (au inatumia aliyepo kwa simu hiyo) na rasimu ya kampeni ya bango kwa bei iliyonukuliwa.",
+  "admin.promotions.convert.note":
+    "Kampeni huanza kama rasimu. Rekodi malipo yake, kisha uianzishe; hakuna kinachotozwa hapa.",
+  "admin.promotions.convert.confirm": "Unda rasimu ya kampeni",
+  "admin.promotions.convert.success":
+    "“{business}” imegeuzwa. Rekodi malipo, kisha uanzishe rasimu ya kampeni.",
   "admin.promotions.dialog.rejectTitle": "Kataa “{name}”",
   "admin.promotions.dialog.voidTitle": "Batilisha “{name}”",
   "admin.promotions.dialog.reason": "Sababu",

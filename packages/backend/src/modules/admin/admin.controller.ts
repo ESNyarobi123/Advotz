@@ -147,6 +147,7 @@ import {
   getExplorePlacementSettings,
   saveExplorePlacementSettings,
 } from "../ads/explore-placement.service.js";
+import { convertPromotionRequest } from "../ads/promotion-conversion.service.js";
 import {
   applyPlanMigration as applyPlanMigrationNow,
   cancelPlanMigration as cancelPlanMigrationRow,
@@ -609,6 +610,12 @@ export class AdminController {
       state: input.state,
       reason: input.reason,
     });
+  }
+
+  /** Turns an accepted guest lead into a draft campaign with its own advertiser. */
+  @Post("promotions/:id/convert")
+  convertPromotion(@CurrentUser() a: RequestActor, @Param("id") promotionId: string) {
+    return convertPromotionRequest(a.id, id(promotionId));
   }
 
   // ── Controllers & network ──

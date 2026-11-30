@@ -771,6 +771,7 @@ export function campaignView(
       : null,
     productKey: row.productKey,
     exploreCategory: row.exploreCategory,
+    promotionRequestId: row.promotionRequestId,
     durationDays: row.durationDays,
     premiumPlacement: row.premiumPlacement,
     partnerResellerId: row.partnerResellerId,
