@@ -6,6 +6,7 @@ import { prisma, type Prisma } from "@advo/db";
 import { audit } from "../../common/events.js";
 import { badRequest, notFound } from "../../common/errors.js";
 import { quoteAdPricing } from "../ads/pricing.service.js";
+import { resolvePartnerReseller } from "../ads/ad-partner-commissions.service.js";
 import { recognizeCampaignRevenue } from "../ads/campaign-payments.service.js";
 import { assertCampaignPlacements, campaignView } from "./entitlements.service.js";
 import { bumpCampaignGeneration } from "./portal-cache.js";
@@ -47,13 +48,18 @@ async function commercialSnapshot(commercial: AdCampaignCommercial) {
     );
   }
 
+  // The referral can arrive as an id or the partner's code; store the id.
+  const partnerResellerId = await resolvePartnerReseller(
+    commercial.partnerResellerId,
+    commercial.partnerCode,
+  );
   const quote = await quoteAdPricing({
     productKey: commercial.productKey,
     durationDays: commercial.durationDays,
     premium: commercial.premium,
     buyer: { partner: false, priorCampaigns: 0, quantity: 1 },
     advertiserId: commercial.advertiserId,
-    partnerResellerId: commercial.partnerResellerId,
+    partnerResellerId,
     voucherCode: commercial.voucherCode,
   });
 
@@ -62,7 +68,7 @@ async function commercialSnapshot(commercial: AdCampaignCommercial) {
     productKey: quote.productKey,
     durationDays: quote.durationDays,
     premiumPlacement: quote.premium,
-    partnerResellerId: commercial.partnerResellerId,
+    partnerResellerId,
     basePriceTzs: quote.basePriceTzs,
     premiumSurchargeTzs: quote.premiumSurchargeTzs,
     subtotalTzs: quote.subtotalTzs,

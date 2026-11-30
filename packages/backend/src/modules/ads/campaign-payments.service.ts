@@ -29,6 +29,10 @@ import { audit } from "../../common/events.js";
 import { getPaymentProvider, webhookUrl } from "../../common/providers.js";
 import { platformAccount, postJournal } from "../ledger/ledger.service.js";
 import { bumpCampaignGeneration } from "../subscriptions/portal-cache.js";
+import {
+  accrueAdPartnerCommission,
+  reverseAdPartnerCommission,
+} from "./ad-partner-commissions.service.js";
 
 type Tx = Prisma.TransactionClient;
 
@@ -154,6 +158,21 @@ export async function recordCampaignPayment(
         reference: input.reference,
       },
     });
+
+    await accrueAdPartnerCommission(
+      tx,
+      {
+        id: campaign.id,
+        name: campaign.name,
+        partnerResellerId: campaign.partnerResellerId,
+        productKey: campaign.productKey,
+      },
+      {
+        id: payment.id,
+        amountTzs: payment.amountTzs,
+        receivedAt: payment.receivedAt,
+      },
+    );
     return payment;
   });
   bumpCampaignGeneration();
@@ -250,6 +269,8 @@ export async function refundCampaignPayment(
         refundReason: reason,
       },
     });
+
+    await reverseAdPartnerCommission(tx, payment.id, reason);
 
     if (campaign.status === "ACTIVE") {
       await tx.adCampaign.update({
@@ -627,6 +648,21 @@ export async function applyAdvertisingPaymentOutcome(
       source: input.source,
     },
   });
+
+  await accrueAdPartnerCommission(
+    tx,
+    {
+      id: campaign.id,
+      name: campaign.name,
+      partnerResellerId: campaign.partnerResellerId,
+      productKey: campaign.productKey,
+    },
+    {
+      id: payment.id,
+      amountTzs: payment.amountTzs,
+      receivedAt: payment.receivedAt,
+    },
+  );
   bumpCampaignGeneration();
   return { kind: "applied", campaignId: campaign.id };
 }

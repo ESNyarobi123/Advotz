@@ -254,11 +254,38 @@ period is a later refinement.
   `/advertiser/campaigns/:id/analytics`; another business's campaign id answers
   "not found", never its data.
 
+## Implemented: partner referral commissions (Phase Two, slice 10)
+
+- An Advo Partner is a reseller with an `adPartnerCode`. A campaign sold with
+  that partner (by id or by code) attributes the sale to them.
+- `AdPartnerCommissionPolicy` defines the share: percentage or fixed amount,
+  optionally narrowed to one partner and/or one product, with a hold period and
+  an effective window. The most specific active rule wins — partner over all,
+  product over all — and a campaign coupon discount does not change the
+  commission base: it is the cash Advo actually received.
+- Commission accrues in the same transaction as the confirmed payment. It is
+  credited to `RESELLER_COMMISSION_PENDING` (not withdrawable) and, when the
+  hold elapses, moved to the partner's normal `RESELLER_PAYABLE` balance — so
+  the existing wallet and withdrawal flow pays it without a second system.
+- A refund reverses the commission in the same transaction: the hold or payable
+  is debited and commission expense credited. A released commission already
+  withdrawn leaves a negative payable until later earnings cover it, which is
+  visible rather than silently absorbed.
+- The worker sweep releases holds whose `availableAt` has passed, so a partner
+  does not depend on an admin remembering.
+- `GET /admin/ad-partner-summary` and `/admin/ad-partner-commissions` report
+  held, available and reversed totals; `/admin/ad-partner-policies` manages the
+  rules; `/admin/ad-partners` assigns referral codes.
+- Admin → Ads manager → Partner commissions also shows the referral code on the
+  partner list and the commission earned on every recent campaign.
+- A partner-specific policy beats the global fallback; a zero-day hold is
+  released immediately at accrual.
+
 ## Next slices (in order)
 
-1. **Partner referral commissions** — referral codes, commission policies per
-   partner package, free credits and reversals.
-2. **Revenue dashboard** — paid advertising against recognised revenue, by
+1. **Revenue dashboard** — paid advertising against recognised revenue, by
    channel, advertiser and partner.
-3. **Approval workflow** — a self-service renewal is a draft today; the next
+2. **Approval workflow** — a self-service renewal is a draft today; the next
    step is a review queue with approve/reject and creative changes.
+3. **Advertiser self-service new bookings** — renewals work today; a new
+   campaign still starts with Advo staff.

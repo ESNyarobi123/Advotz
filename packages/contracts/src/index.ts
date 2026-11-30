@@ -11,6 +11,7 @@ export * from "./features.js";
 export * from "./ads.js";
 export * from "./ad-pricing.js";
 export * from "./advertiser.js";
+export * from "./ad-partner.js";
 export * from "./banner-slots.js";
 export * from "./explore-placement.js";
 export * from "./ad-events.js";

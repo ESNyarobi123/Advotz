@@ -234,6 +234,8 @@ export const adQuoteInputSchema = z
     advertiserId: z.string().uuid().nullable().default(null),
     /** Names the Advo Partner whose referral produced the sale. */
     partnerResellerId: z.string().uuid().nullable().default(null),
+    /** The partner's referral code; resolved to a reseller by the API. */
+    partnerCode: z.string().trim().min(4).max(24).nullable().default(null),
     voucherCode: z.string().trim().max(40).nullable().default(null),
     /** Preview clock; the API uses now. */
     at: z.coerce.date().optional(),
@@ -248,10 +250,11 @@ export type AdQuoteInput = z.infer<typeof adQuoteInputSchema>;
  */
 export type AdQuoteRequest = Omit<
   AdQuoteInput,
-  "advertiserId" | "partnerResellerId"
+  "advertiserId" | "partnerResellerId" | "partnerCode"
 > & {
   advertiserId?: string | null;
   partnerResellerId?: string | null;
+  partnerCode?: string | null;
 };
 
 /* ─────────────────────────────── The engine ─────────────────────────────── */

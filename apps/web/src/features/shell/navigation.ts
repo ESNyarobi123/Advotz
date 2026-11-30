@@ -13,6 +13,7 @@ import {
   CreditCard,
   Cpu,
   Gauge,
+  HandCoins,
   HelpCircle,
   Inbox,
   Layers,
@@ -68,6 +69,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/banner-inventory": CalendarRange,
   "/admin/explore-placement": ListOrdered,
   "/admin/ads-performance": BarChart3,
+  "/admin/ad-partner-commissions": HandCoins,
   "/admin/commissions": TrendingUp,
   "/admin/controllers": Cpu,
   "/admin/network": Wifi,
@@ -150,6 +152,7 @@ export const SECTIONS: Record<Role, NavSection[]> = {
       item("/admin/banner-inventory", "nav.bannerInventory"),
       item("/admin/explore-placement", "nav.explorePlacement"),
       item("/admin/ads-performance", "nav.adsPerformance"),
+      item("/admin/ad-partner-commissions", "nav.partnerCommissions"),
     ]),
     section("system", "nav.group.system", [
       item("/admin/listings", "nav.listings"),

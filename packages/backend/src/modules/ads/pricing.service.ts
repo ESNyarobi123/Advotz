@@ -17,6 +17,7 @@ import {
 } from "@advo/db";
 import { badRequest, conflict, notFound } from "../../common/errors.js";
 import { audit } from "../../common/events.js";
+import { resolvePartnerReseller } from "./ad-partner-commissions.service.js";
 
 type ProductRow = AdProduct & { rates: AdProductRate[] };
 
@@ -410,9 +411,13 @@ export async function quoteAdPricing(input: AdQuoteRequest) {
       where: { advertiserId: input.advertiserId },
     });
   }
-  if (input.partnerResellerId) {
+  const partnerResellerId = await resolvePartnerReseller(
+    input.partnerResellerId,
+    input.partnerCode,
+  );
+  if (partnerResellerId) {
     const partnerRow = await prisma.reseller.findUnique({
-      where: { id: input.partnerResellerId },
+      where: { id: partnerResellerId },
       select: { id: true },
     });
     if (!partnerRow) badRequest("The referring Advo Partner was not found");

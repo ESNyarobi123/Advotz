@@ -106,6 +106,8 @@ export const adCampaignCommercialSchema = z
     premium: z.boolean().default(false),
     /** An Advo Partner whose referral produced the sale, when there is one. */
     partnerResellerId: uuidStringSchema.nullable().default(null),
+    /** The partner's referral code, resolved to a reseller by the server. */
+    partnerCode: z.string().trim().min(4).max(24).nullable().default(null),
     voucherCode: z.string().trim().max(40).nullable().default(null),
   })
   .strict();

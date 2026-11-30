@@ -181,6 +181,8 @@ model Reseller {
   ownerUserId        String             @unique @db.Uuid
   businessName       String
   slug               String             @unique
+  /// Referral code this Advo Partner gives an advertiser; null until assigned.
+  adPartnerCode      String?            @unique
   status             ResellerStatus     @default(PENDING_VERIFICATION)
   registrationSource RegistrationSource
   onboardingStep     OnboardingStep     @default(PROFILE)
@@ -204,6 +206,8 @@ model Reseller {
   accruals       CommissionAccrual[]
   promotions     PromotionRequest[]
   adCampaigns    AdCampaign[]
+  adPartnerCommissionPolicies AdPartnerCommissionPolicy[] @relation("AdPartnerPolicies")
+  adPartnerCommissions       AdPartnerCommission[]        @relation("AdPartnerCommissions")
 
   @@index([status])
 }
@@ -1289,6 +1293,8 @@ enum LedgerAccountType {
   RESELLER_PENDING_SETTLEMENT
   AGENT_PENDING_PAYABLE
   AGENT_AVAILABLE_PAYABLE
+  /// Partner advertising commission held until the campaign has run.
+  RESELLER_COMMISSION_PENDING
   WITHDRAWAL_RESERVE
   PAYOUT_CLEARING
   PLATFORM_CASH_RECEIVED
@@ -1831,6 +1837,7 @@ model AdCampaign {
   adPaymentAttempts AdPaymentAttempt[]
   bannerSlots AdBannerSlot[]
   events AdEvent[]
+  partnerCommissions AdPartnerCommission[]
 
   @@index([status, startsAt, endsAt])
   @@index([placements])
@@ -1911,6 +1918,7 @@ model AdCampaignPayment {
   updatedAt         DateTime        @updatedAt
 
   attempt AdPaymentAttempt?
+  partnerCommission AdPartnerCommission?
 
   @@index([campaignId, state])
 }
@@ -2163,4 +2171,79 @@ model AdEvent {
   @@index([campaignId, visitorKey, bucket])
   @@index([siteId, occurredAt])
   @@index([occurredAt])
+}
+
+enum AdPartnerCommissionMode {
+  PERCENTAGE
+  FIXED
+}
+
+/**
+ * What an Advo Partner earns when its referral produces a paid campaign.
+ *
+ * A null `partnerResellerId` is the rule for every partner; a null `productKey`
+ * is the rule for every product. The engine picks the most specific active rule
+ * at the moment the payment is confirmed.
+ */
+model AdPartnerCommissionPolicy {
+  id               String                 @id @default(uuid()) @db.Uuid
+  name             String
+  partnerResellerId String?               @db.Uuid
+  partnerReseller  Reseller?              @relation("AdPartnerPolicies", fields: [partnerResellerId], references: [id], onDelete: SetNull)
+  /// Permanent `AdProduct.key`; null applies to every product.
+  productKey       String?
+  mode             AdPartnerCommissionMode
+  basisPoints      Int?
+  fixedTzs         BigInt?
+  holdDays         Int                    @default(0)
+  active           Boolean                @default(true)
+  effectiveFrom    DateTime               @default(now())
+  effectiveTo      DateTime?
+  createdByUserId  String?                @db.Uuid
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  accruals AdPartnerCommission[]
+
+  @@index([active, productKey, effectiveFrom])
+  @@index([partnerResellerId])
+}
+
+enum AdPartnerCommissionState {
+  PENDING_HOLD
+  AVAILABLE
+  REVERSED
+}
+
+/**
+ * One commission earned by one confirmed advertising payment.
+ *
+ * Unique per payment: a webhook and a manual check racing cannot pay the same
+ * referral twice. The hold account keeps it off the partner's withdrawable
+ * balance until the campaign has actually run.
+ */
+model AdPartnerCommission {
+  id                String                  @id @default(uuid()) @db.Uuid
+  partnerResellerId String                  @db.Uuid
+  partnerReseller   Reseller                @relation("AdPartnerCommissions", fields: [partnerResellerId], references: [id], onDelete: Restrict)
+  campaignId        String                  @db.Uuid
+  campaign          AdCampaign              @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  paymentId         String                  @unique @db.Uuid
+  payment           AdCampaignPayment       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  policyId          String                  @db.Uuid
+  policy            AdPartnerCommissionPolicy @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  policySnapshot    Json
+  /// Cash received on the campaign; free credit is not commissionable.
+  baseTzs           BigInt
+  amountTzs         BigInt
+  state             AdPartnerCommissionState @default(PENDING_HOLD)
+  availableAt       DateTime
+  releasedAt        DateTime?
+  reversedAt        DateTime?
+  reversalReason    String?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  @@index([partnerResellerId, state])
+  @@index([state, availableAt])
 }

@@ -10,6 +10,7 @@ import { retryBlockedProvisions } from "../network/sites.service.js";
 import { sampleActiveUsage } from "../usage/usage.service.js";
 import { sweepBannerSlots } from "../ads/banner-inventory.service.js";
 import { checkAdPaymentAttempt } from "../ads/campaign-payments.service.js";
+import { releaseDueAdPartnerCommissions } from "../ads/ad-partner-commissions.service.js";
 
 const STALE_MS = 2 * 60_000;
 
@@ -77,6 +78,10 @@ export async function runSweepers(now = new Date()) {
   report.planMigrationsApplied = await safe(() => applyDuePlanMigrations(now));
   // An expired banner reservation stops holding the position.
   report.bannerSlotsReleased = await safe(() => sweepBannerSlots(now));
+  // A partner commission becomes withdrawable once its hold has elapsed.
+  report.adPartnerCommissionsReleased = await safe(() =>
+    releaseDueAdPartnerCommissions(now),
+  );
   const grants = await safe(() => sweepGrants(now));
   if (typeof grants === "object") {
     report.grantsExpired = grants.expired;

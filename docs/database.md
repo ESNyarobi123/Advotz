@@ -22,6 +22,7 @@ PostgreSQL 16 with Prisma 6.19. The schema is `packages/db/prisma/schema.prisma`
 | `20261130090000_promotion_conversion` | `AdCampaign.promotionRequestId` (a lead converts once) and the 21/90/180/270/365-day banner rates the lead form sells |
 | `20261130100000_ad_events` | `AdEvent`: impressions and clicks with a salted per-day visitor key and a partial unique index for one counted view per campaign, visitor and UTC day |
 | `20261130110000_advertiser_accounts` | `ADVERTISER` user role and OTP purpose; `Advertiser.userId` (one owner), `verifiedAt` and `registrationSource` so a self-registering business claims the row staff already entered |
+| `20261130120000_ad_partner_commissions` | `Reseller.adPartnerCode`, `AdPartnerCommissionPolicy` and `AdPartnerCommission`, plus the `RESELLER_COMMISSION_PENDING` ledger account |
 
 Apply them with `pnpm db:migrate:deploy`. In Docker, the one-shot `migrate` service runs this before the API starts. `GET /health/ready` reports `database: "unmigrated"` (HTTP 503) when no finished migration is recorded.
 
@@ -36,7 +37,7 @@ Apply them with `pnpm db:migrate:deploy`. In Docker, the one-shot `migrate` serv
 
 Identity: `User`, `AuthSession`, `VerificationToken`, `Reseller`, `Agent`, `Lead`, `ResellerInvitation`, `ReferralAttribution`, `AuditEvent`.
 Platform: `CapacityTier` (admin-managed capacity per plan tier; plans store its `key`), `PlatformPlan`, `Subscription`, `SubscriptionInvoice`, `SystemSetting`.
-Advertising: `Advertiser` (buying businesses, optionally linked to the owner's `User` once they register), `AdCampaign` (campaigns, targeting and the agreed price snapshot), `AdCampaignPayment` (recorded payments and revenue recognition), `AdPaymentAttempt` (mobile-money prompts and their provider references), `AdBannerSlot` (reserved captive-portal positions per hotspot), `AdEvent` (impressions and clicks, with a salted per-day visitor key and no stored address), `AdProduct` (price catalogue), `AdProductRate` (duration/price card), `AdDiscount` (rules and vouchers), `PromotionRequest` (guest leads).
+Advertising: `Advertiser` (buying businesses, optionally linked to the owner's `User` once they register), `AdPartnerCommissionPolicy` / `AdPartnerCommission` (referral rules and what a partner earned per paid campaign), `AdCampaign` (campaigns, targeting and the agreed price snapshot), `AdCampaignPayment` (recorded payments and revenue recognition), `AdPaymentAttempt` (mobile-money prompts and their provider references), `AdBannerSlot` (reserved captive-portal positions per hotspot), `AdEvent` (impressions and clicks, with a salted per-day visitor key and no stored address), `AdProduct` (price catalogue), `AdProductRate` (duration/price card), `AdDiscount` (rules and vouchers), `PromotionRequest` (guest leads).
 Network: `Controller`, `ControllerCapability`, `Site`, `ControllerSiteMapping`, `DeviceClaim`, `Device`, `NetworkOperation`, `NetworkSession`.
 Catalog and sales: `WifiPackage`, `PackageRevision` (immutable price and limit snapshot), `PackageSiteAssignment`, `Customer`, `PortalContext`, `Order`, `PaymentAttempt`, `WebhookInboxEvent`, `VoucherGroup`, `Voucher`.
 Access: `AccessGrant` (the entitlement), `AccessGrantDevice` (the authorization of one MAC under it).
@@ -50,7 +51,7 @@ Double-entry bookkeeping. Every movement of money is a `Journal` with at least t
 Account types (`LedgerAccountType`):
 
 - **Platform:** `PROVIDER_CLEARING`, `PLATFORM_SUBSCRIPTION_REVENUE`, `PLATFORM_SALE_FEE_REVENUE`, `PLATFORM_WITHDRAWAL_FEE_REVENUE`, `PROVIDER_FEE_EXPENSE`, `COMMISSION_EXPENSE`, `OVERPAYMENT_LIABILITY`, `PAYOUT_CLEARING`.
-- **Reseller:** `RESELLER_PAYABLE` (withdrawable), `RESELLER_PENDING_SETTLEMENT` (sale booked, provider fee not yet known).
+- **Reseller:** `RESELLER_PAYABLE` (withdrawable), `RESELLER_PENDING_SETTLEMENT` (sale booked, provider fee not yet known), `RESELLER_COMMISSION_PENDING` (advertising referral commission still on hold).
 - **Agent:** `AGENT_PENDING_PAYABLE` (on hold), `AGENT_AVAILABLE_PAYABLE`.
 - **Both beneficiaries:** `WITHDRAWAL_RESERVE`.
 
@@ -64,6 +65,7 @@ Journal sources (`sourceKey` pattern → `sourceType`):
 | `overpayment:<attemptId>` | `overpayment` | Paid more than the order amount |
 | `commission:<accrualId>` | `commission_accrual` | Commission accrued (pending) |
 | `commission-release:<accrualId>` | `commission_release` | Hold ended: pending → available |
+| `ad-commission:<accrualId>` / `ad-commission-release:<accrualId>` / `ad-commission-reversal:<accrualId>` | `ad_commission_*` | Advertising partner commission accrued, released or clawed back |
 | `commission-reversal:<accrualId>:<total>` | `commission_reversal` | Admin reversal |
 | `withdrawal-reserve:<id>` / `withdrawal-release:<id>` | `withdrawal_reserve` / `withdrawal_release` | Withdrawal requested / rejected |
 | `payout-complete:<attemptId>` / `payout-failed:<attemptId>` / `payout-reversed:<attemptId>` | `payout_completed` / `payout_failed` / `payout_reversed` | Payout result |

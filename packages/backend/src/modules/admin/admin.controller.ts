@@ -3,6 +3,10 @@ import {
   adAnalyticsQuerySchema,
   adBannerSlotInputSchema,
   adCampaignPaymentInputSchema,
+  adPartnerCodeInputSchema,
+  adPartnerCommissionStateSchema,
+  adPartnerPolicyInputSchema,
+  adPartnerPolicyUpdateSchema,
   adDiscountInputSchema,
   adMobilePaymentInputSchema,
   explorePlacementSettingsSchema,
@@ -144,6 +148,17 @@ import {
   campaignAdAnalytics,
 } from "../ads/ad-analytics.service.js";
 import {
+  adPartnerCommissionSummary,
+  createAdPartnerPolicy,
+  deleteAdPartnerPolicy,
+  listAdPartnerCodes,
+  listAdPartnerCommissions,
+  listAdPartnerPolicies,
+  resolveAdPartnerCode,
+  setAdPartnerCode,
+  updateAdPartnerPolicy,
+} from "../ads/ad-partner-commissions.service.js";
+import {
   createBannerSlot,
   listSiteBannerSlots,
   releaseBannerSlot,
@@ -177,6 +192,10 @@ import { correctAttribution } from "./admin.service.js";
 const id = (v: string) => parse(uuidSchema, v);
 const statusSchema = z.object({ status: z.enum(["ACTIVE", "SUSPENDED", "CLOSED"]), reason: z.string().trim().min(3).max(300) });
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(300) });
+const partnerCommissionQuerySchema = z.object({
+  days: z.coerce.number().int().min(1).max(365).default(90),
+  state: adPartnerCommissionStateSchema.optional(),
+});
 const attributionSchema = z.object({ agentId: uuidSchema.nullable(), reason: z.string().trim().min(3).max(300) });
 const settleSchema = z.object({
   feeTzs: z.union([z.literal(0), tzsAmountSchema]).transform((v) => BigInt(v)),
@@ -607,6 +626,79 @@ export class AdminController {
   @Get("ads/analytics")
   adsAnalytics(@Query() query: Record<string, string | undefined>) {
     return advertisingOverview(parse(adAnalyticsQuerySchema, query).days);
+  }
+
+  // ── Advo Partner referral commissions ──
+  @Get("ad-partner-policies")
+  adPartnerPolicies() {
+    return listAdPartnerPolicies();
+  }
+
+  @Post("ad-partner-policies")
+  createAdPartnerPolicyRoute(@CurrentUser() a: RequestActor, @Body() body: unknown) {
+    return createAdPartnerPolicy(a.id, parse(adPartnerPolicyInputSchema, body));
+  }
+
+  @Put("ad-partner-policies/:id")
+  updateAdPartnerPolicyRoute(
+    @CurrentUser() a: RequestActor,
+    @Param("id") policyId: string,
+    @Body() body: unknown,
+  ) {
+    return updateAdPartnerPolicy(
+      a.id,
+      id(policyId),
+      parse(adPartnerPolicyUpdateSchema, body),
+    );
+  }
+
+  @Delete("ad-partner-policies/:id")
+  deleteAdPartnerPolicyRoute(
+    @CurrentUser() a: RequestActor,
+    @Param("id") policyId: string,
+    @Body() body: unknown,
+  ) {
+    return deleteAdPartnerPolicy(
+      a.id,
+      id(policyId),
+      parse(reasonSchema, body).reason,
+    );
+  }
+
+  /** Partner codes assigned to Advo Partners, for the referral desk. */
+  @Get("ad-partners")
+  adPartners() {
+    return listAdPartnerCodes();
+  }
+
+  @Put("ad-partners/:resellerId/code")
+  assignAdPartnerCode(
+    @CurrentUser() a: RequestActor,
+    @Param("resellerId") resellerId: string,
+    @Body() body: unknown,
+  ) {
+    return setAdPartnerCode(
+      a.id,
+      id(resellerId),
+      parse(adPartnerCodeInputSchema, body).code,
+    );
+  }
+
+  @Get("ad-partners/resolve")
+  resolveAdPartner(@Query() query: Record<string, string | undefined>) {
+    return resolveAdPartnerCode(
+      parse(z.object({ code: z.string().trim().min(1).max(24) }), query).code,
+    );
+  }
+
+  @Get("ad-partner-commissions")
+  adPartnerCommissions(@Query() query: Record<string, string | undefined>) {
+    return listAdPartnerCommissions(parse(partnerCommissionQuerySchema, query));
+  }
+
+  @Get("ad-partner-summary")
+  adPartnerSummary() {
+    return adPartnerCommissionSummary();
   }
 
   @Post("ad-payment-attempts/:id/check")
