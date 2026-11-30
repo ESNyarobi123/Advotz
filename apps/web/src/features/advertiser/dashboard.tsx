@@ -4,12 +4,17 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, Card, Modal, useOverlayState } from "@heroui/react";
 import { AdvoKpi, Notice, SoftIcon, StatusChip } from "@advo/ui";
 import { formatDateTime, formatTzs } from "@advo/api-client";
-import type {
-  AdPaymentAttemptView,
-  AdvertiserCampaignView,
-  AdvertiserDashboard,
-  AdvertiserProfile,
-  AdvertiserRenewalQuote,
+import {
+  AD_THEMES,
+  type AdPaymentAttemptView,
+  type AdTheme,
+  type AdvertiserBookingQuote,
+  type AdvertiserCampaignView,
+  type AdvertiserDashboard,
+  type AdvertiserHotspotView,
+  type AdvertiserProductView,
+  type AdvertiserProfile,
+  type AdvertiserRenewalQuote,
 } from "@advo/contracts";
 import {
   BadgeCheck,
@@ -17,10 +22,16 @@ import {
   Eye,
   Megaphone,
   MousePointerClick,
+  Plus,
   RefreshCw,
   Wallet,
 } from "lucide-react";
-import { Field, PageHero, ResourceView } from "@/features/common/components";
+import {
+  Field,
+  PageHero,
+  ResourceView,
+  SelectField,
+} from "@/features/common/components";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
@@ -101,6 +112,7 @@ export function AdvertiserDashboardScreen() {
   const [payTarget, setPayTarget] = useState<AdvertiserCampaignView | null>(
     null,
   );
+  const [bookingOpen, setBookingOpen] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
 
   const data = dashboard.data;
@@ -114,21 +126,32 @@ export function AdvertiserDashboardScreen() {
     <div className="mx-auto max-w-[1400px] space-y-5 pb-4">
       <PageHero
         actions={
-          <label className="flex items-center gap-2 text-xs font-bold text-advo-muted">
-            {t("advertiser.dashboard.window")}
-            <select
-              aria-label={t("advertiser.dashboard.window")}
-              className="rounded-xl border border-advo-border bg-white px-3 py-2 text-sm font-semibold text-advo-text"
-              onChange={(e) => setDays(Number(e.target.value))}
-              value={days}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              onPress={() => setBookingOpen(true)}
+              size="sm"
+              type="button"
+              variant="primary"
             >
-              {WINDOWS.map((option) => (
-                <option key={option} value={option}>
-                  {t("advertiser.dashboard.days", { count: option })}
-                </option>
-              ))}
-            </select>
-          </label>
+              <Plus className="size-4" />
+              {t("advertiser.booking.new")}
+            </Button>
+            <label className="flex items-center gap-2 text-xs font-bold text-advo-muted">
+              {t("advertiser.dashboard.window")}
+              <select
+                aria-label={t("advertiser.dashboard.window")}
+                className="rounded-xl border border-advo-border bg-white px-3 py-2 text-sm font-semibold text-advo-text"
+                onChange={(e) => setDays(Number(e.target.value))}
+                value={days}
+              >
+                {WINDOWS.map((option) => (
+                  <option key={option} value={option}>
+                    {t("advertiser.dashboard.days", { count: option })}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         }
         description={t("advertiser.dashboard.description")}
         eyebrow={t("advertiser.dashboard.eyebrow")}
@@ -287,6 +310,16 @@ export function AdvertiserDashboardScreen() {
                 await dashboard.reload();
               }}
               profile={report.advertiser}
+            />
+
+            <BookingModal
+              advertiser={report.advertiser}
+              onChanged={async (message) => {
+                setFlash(message);
+                await dashboard.reload();
+              }}
+              onClose={() => setBookingOpen(false)}
+              open={bookingOpen}
             />
           </>
         )}
@@ -874,5 +907,457 @@ function CampaignPaymentBody({
         </div>
       ) : null}
     </div>
+  );
+}
+
+const THEME_KEY = {
+  cafe: "admin.campaigns.theme.cafe",
+  tech: "admin.campaigns.theme.tech",
+  style: "admin.campaigns.theme.style",
+} as const satisfies Record<AdTheme, string>;
+
+/**
+ * A new self-service booking.
+ *
+ * The price comes from the server on every product/duration change; the
+ * placement and Explore category are derived from the product channel, never
+ * chosen in the browser. Creating the booking saves a draft, which the
+ * advertiser then submits for review.
+ */
+function BookingModal({
+  open,
+  advertiser,
+  onClose,
+  onChanged,
+}: {
+  open: boolean;
+  advertiser: AdvertiserProfile;
+  onClose: () => void;
+  onChanged: (message: string) => Promise<void> | void;
+}) {
+  const { t } = useI18n();
+  const overlay = useOverlayState({
+    isOpen: open,
+    onOpenChange: (next) => (!next ? onClose() : undefined),
+  });
+  const products = useResource<AdvertiserProductView[]>(
+    open ? "/advertiser/products" : null,
+  );
+  const hotspots = useResource<AdvertiserHotspotView[]>(
+    open ? "/advertiser/hotspots" : null,
+  );
+
+  const [productKey, setProductKey] = useState("");
+  const [durationDays, setDurationDays] = useState<number | null>(null);
+  const [premium, setPremium] = useState(false);
+  const [name, setName] = useState("");
+  const [business, setBusiness] = useState(advertiser.name);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [cta, setCta] = useState("");
+  const [theme, setTheme] = useState<AdTheme>("cafe");
+  const [phone, setPhone] = useState(advertiser.phone ?? "");
+  const [url, setUrl] = useState("");
+  const [hotspotIds, setHotspotIds] = useState<string[]>([]);
+  const [quote, setQuote] = useState<AdvertiserBookingQuote | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [created, setCreated] = useState<AdvertiserCampaignView | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const available = products.data ?? [];
+  const selectedProduct = available.find((row) => row.key === productKey);
+
+  useEffect(() => {
+    setCreated(null);
+    setError(null);
+    setQuote(null);
+    setHotspotIds([]);
+    setName("");
+    setTitle("");
+    setDescription("");
+    setCta("");
+    setTheme("cafe");
+    setUrl("");
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || productKey || available.length === 0) return;
+    setProductKey(available[0]!.key);
+    setDurationDays(available[0]!.rates[0]?.durationDays ?? null);
+  }, [open, productKey, available]);
+
+  useEffect(() => {
+    if (!selectedProduct) return;
+    if (
+      !selectedProduct.rates.some(
+        (rate) => rate.durationDays === durationDays,
+      )
+    ) {
+      setDurationDays(selectedProduct.rates[0]?.durationDays ?? null);
+    }
+  }, [selectedProduct, durationDays]);
+
+  useEffect(() => {
+    if (!open || !productKey || !durationDays) {
+      setQuote(null);
+      return;
+    }
+    let cancelled = false;
+    setQuoteError(null);
+    void api
+      .post<AdvertiserBookingQuote>("/advertiser/quote", {
+        productKey,
+        durationDays,
+        premium,
+        voucherCode: null,
+      })
+      .then((result) => {
+        if (!cancelled) setQuote(result);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setQuote(null);
+          setQuoteError(errorMessage(err));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, productKey, durationDays, premium]);
+
+  async function create() {
+    if (
+      name.trim().length < 2 ||
+      business.trim().length < 1 ||
+      title.trim().length < 1
+    ) {
+      setError(t("advertiser.booking.errorFields"));
+      return;
+    }
+    setPending(true);
+    setError(null);
+    try {
+      const creative = {
+        business: business.trim(),
+        title: title.trim(),
+        description: description.trim(),
+        cta: cta.trim() || "Learn more",
+        theme,
+        ...(phone.trim() ? { phone: phone.trim() } : {}),
+        ...(url.trim() ? { url: url.trim() } : {}),
+      };
+      const row = await api.post<AdvertiserCampaignView>(
+        "/advertiser/campaigns",
+        {
+          name: name.trim(),
+          productKey,
+          durationDays,
+          premium,
+          creative,
+          hotspotIds,
+          voucherCode: null,
+        },
+      );
+      setCreated(row);
+      await onChanged(t("advertiser.booking.created", { name: row.name }));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function submitCreated() {
+    if (!created) return;
+    setPending(true);
+    setError(null);
+    try {
+      await api.post(`/advertiser/campaigns/${created.id}/submit`);
+      await onChanged(
+        t("advertiser.dashboard.submitted", { name: created.name }),
+      );
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Modal.Root state={overlay}>
+      <Modal.Backdrop>
+        <Modal.Container size="lg">
+          <Modal.Dialog className="bg-white">
+            <Modal.Header>
+              <Modal.Heading className="text-base font-black text-advo-text">
+                {t("advertiser.booking.title")}
+              </Modal.Heading>
+              <p className="mt-1 text-xs text-advo-muted">
+                {created
+                  ? t("advertiser.dashboard.renewReviewHint")
+                  : t("advertiser.booking.description")}
+              </p>
+            </Modal.Header>
+            <Modal.Body>
+              {error ? <Notice tone="danger">{error}</Notice> : null}
+
+              {created ? (
+                <div className="space-y-4">
+                  <Notice tone="success">
+                    {t("advertiser.booking.created", {
+                      name: created.name,
+                    })}
+                  </Notice>
+                  <p className="text-xs text-advo-muted">
+                    {t("advertiser.dashboard.renewReviewBody")}
+                  </p>
+                  <div className="flex items-center justify-end gap-2">
+                    <Button type="button" variant="ghost" onPress={onClose}>
+                      {t("advertiser.dashboard.close")}
+                    </Button>
+                    <Button
+                      isDisabled={pending}
+                      onPress={() => void submitCreated()}
+                      type="button"
+                      variant="primary"
+                    >
+                      {pending
+                        ? t("advertiser.dashboard.submittingReview")
+                        : t("advertiser.dashboard.submitReview")}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <SelectField
+                      label={t("advertiser.booking.product")}
+                      name="bookingProduct"
+                      onChange={(e) => setProductKey(e.target.value)}
+                      options={available.map((row) => ({
+                        value: row.key,
+                        label: row.name,
+                      }))}
+                      value={productKey}
+                    />
+                    <SelectField
+                      label={t("advertiser.booking.duration")}
+                      name="bookingDuration"
+                      onChange={(e) => setDurationDays(Number(e.target.value))}
+                      options={(selectedProduct?.rates ?? []).map((rate) => ({
+                        value: String(rate.durationDays),
+                        label: t("advertiser.booking.days", {
+                          count: rate.durationDays,
+                          price: formatTzs(rate.priceTzs),
+                        }),
+                      }))}
+                      value={durationDays ? String(durationDays) : ""}
+                    />
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs font-semibold text-advo-text">
+                    <input
+                      checked={premium}
+                      className="size-4 rounded border-advo-border"
+                      onChange={(e) => setPremium(e.target.checked)}
+                      type="checkbox"
+                    />
+                    {t("advertiser.booking.premium")}
+                  </label>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field
+                      label={t("advertiser.booking.name")}
+                      name="bookingName"
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder={t("advertiser.booking.namePlaceholder")}
+                      value={name}
+                    />
+                    <Field
+                      label={t("advertiser.booking.business")}
+                      name="bookingBusiness"
+                      onChange={(e) => setBusiness(e.target.value)}
+                      value={business}
+                    />
+                    <Field
+                      label={t("advertiser.booking.headline")}
+                      name="bookingHeadline"
+                      onChange={(e) => setTitle(e.target.value)}
+                      value={title}
+                    />
+                    <SelectField
+                      label={t("advertiser.booking.theme")}
+                      name="bookingTheme"
+                      onChange={(e) => setTheme(e.target.value as AdTheme)}
+                      options={AD_THEMES.map((option) => ({
+                        value: option,
+                        label: t(THEME_KEY[option]),
+                      }))}
+                      value={theme}
+                    />
+                  </div>
+
+                  <label className="block">
+                    <span className="text-xs font-bold text-advo-text">
+                      {t("advertiser.booking.copy")}
+                    </span>
+                    <textarea
+                      className="mt-1.5 min-h-20 w-full rounded-xl border border-advo-border bg-white px-3 py-2 text-sm"
+                      maxLength={240}
+                      onChange={(e) => setDescription(e.target.value)}
+                      value={description}
+                    />
+                  </label>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Field
+                      label={t("advertiser.booking.cta")}
+                      name="bookingCta"
+                      onChange={(e) => setCta(e.target.value)}
+                      placeholder="Learn more"
+                      value={cta}
+                    />
+                    <Field
+                      label={t("advertiser.booking.phone")}
+                      name="bookingPhone"
+                      onChange={(e) => setPhone(e.target.value)}
+                      value={phone}
+                    />
+                    <Field
+                      label={t("advertiser.booking.url")}
+                      name="bookingUrl"
+                      onChange={(e) => setUrl(e.target.value)}
+                      placeholder="https://"
+                      value={url}
+                    />
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-bold text-advo-text">
+                      {t("advertiser.booking.hotspotsTitle")}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-advo-muted">
+                      {t("advertiser.booking.hotspotsHint")}
+                    </p>
+                    {hotspotIds.length === 0 ? (
+                      <p className="mt-2 rounded-xl bg-advo-surface-soft px-3 py-2 text-[11px] font-semibold text-advo-text">
+                        {t("advertiser.booking.wholeNetwork")}
+                      </p>
+                    ) : null}
+                    <ul className="mt-2 max-h-44 space-y-1 overflow-y-auto pr-1">
+                      {(hotspots.data ?? []).map((hotspot) => {
+                        const checked = hotspotIds.includes(hotspot.id);
+                        return (
+                          <li key={hotspot.id}>
+                            <label className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1 text-xs hover:bg-advo-surface-soft">
+                              <input
+                                checked={checked}
+                                className="mt-0.5 size-4 rounded border-advo-border"
+                                onChange={(e) =>
+                                  setHotspotIds((prev) =>
+                                    e.target.checked
+                                      ? [...prev, hotspot.id]
+                                      : prev.filter(
+                                          (id) => id !== hotspot.id,
+                                        ),
+                                  )
+                                }
+                                type="checkbox"
+                              />
+                              <span>
+                                <span className="font-bold text-advo-text">
+                                  {hotspot.name}
+                                </span>
+                                <span className="text-advo-muted">
+                                  {" "}
+                                  · {[hotspot.city, hotspot.region]
+                                    .filter(Boolean)
+                                    .join(", ")}
+                                </span>
+                              </span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#F5F7FA] p-4">
+                    {quoteError ? (
+                      <Notice tone="danger">{quoteError}</Notice>
+                    ) : quote ? (
+                      <dl className="space-y-1 text-xs">
+                        <div className="flex justify-between">
+                          <dt className="text-advo-muted">
+                            {t("advertiser.booking.base")}
+                          </dt>
+                          <dd className="font-semibold text-advo-text">
+                            {formatTzs(quote.basePriceTzs)}
+                          </dd>
+                        </div>
+                        {quote.premiumSurchargeTzs !== "0" ? (
+                          <div className="flex justify-between">
+                            <dt className="text-advo-muted">
+                              {t("advertiser.dashboard.premium")}
+                            </dt>
+                            <dd className="font-semibold text-advo-text">
+                              {formatTzs(quote.premiumSurchargeTzs)}
+                            </dd>
+                          </div>
+                        ) : null}
+                        {quote.discounts.map((discount, index) => (
+                          <div
+                            className="flex justify-between"
+                            key={`${discount.id ?? "partner"}-${index}`}
+                          >
+                            <dt className="text-advo-muted">
+                              {discount.name}
+                            </dt>
+                            <dd className="font-semibold text-[#2f7d4f]">
+                              −{formatTzs(discount.amountTzs)}
+                            </dd>
+                          </div>
+                        ))}
+                        <div className="flex justify-between border-t border-advo-border pt-2 text-sm">
+                          <dt className="font-bold text-advo-text">
+                            {t("advertiser.dashboard.total")}
+                          </dt>
+                          <dd className="font-black text-advo-text">
+                            {formatTzs(quote.cashDueTzs)}
+                          </dd>
+                        </div>
+                      </dl>
+                    ) : (
+                      <p className="text-xs text-advo-muted">
+                        {t("advertiser.booking.quotePending")}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2">
+                    <Button type="button" variant="ghost" onPress={onClose}>
+                      {t("advertiser.dashboard.cancel")}
+                    </Button>
+                    <Button
+                      isDisabled={pending || !quote}
+                      onPress={() => void create()}
+                      type="button"
+                      variant="primary"
+                    >
+                      {pending
+                        ? t("advertiser.booking.creating")
+                        : t("advertiser.booking.create")}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </Modal.Body>
+            <Modal.CloseTrigger aria-label={t("advertiser.dashboard.close")} />
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal.Root>
   );
 }

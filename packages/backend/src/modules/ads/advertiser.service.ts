@@ -1,8 +1,14 @@
 import type {
+  AdExploreCategory,
   AdMobilePaymentInput,
   AdPaymentAttemptView,
+  AdvertiserBookingInput,
+  AdvertiserBookingQuote,
   AdvertiserCampaignView,
   AdvertiserDashboard,
+  AdvertiserHotspotView,
+  AdvertiserProductView,
+  AdvertiserQuoteInput,
   AdvertiserRenewalQuote,
 } from "@advo/contracts";
 import {
@@ -14,6 +20,7 @@ import {
 import { audit } from "../../common/events.js";
 import { badRequest, forbidden, notFound } from "../../common/errors.js";
 import { campaignView } from "../subscriptions/entitlements.service.js";
+import { quoteCommercialSnapshot } from "../subscriptions/campaigns.service.js";
 import { bumpCampaignGeneration } from "../subscriptions/portal-cache.js";
 import { campaignAdAnalytics } from "./ad-analytics.service.js";
 import {
@@ -439,4 +446,184 @@ export async function checkAdvertiserPaymentAttempt(
     notFound("Payment attempt not found");
   }
   return checkAdPaymentAttempt(userId, attemptId);
+}
+
+/* ───────────────────────────── Self-service booking ───────────────────────────── */
+
+const EXPLORE_CHANNELS = new Set(["PROMOTIONS", "EVENTS", "HOLIDAYS", "JOBS"]);
+
+export async function advertiserProducts(): Promise<AdvertiserProductView[]> {
+  const rows = await prisma.adProduct.findMany({
+    where: { active: true },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    include: {
+      rates: {
+        where: { active: true },
+        orderBy: { durationDays: "asc" },
+      },
+    },
+  });
+  return rows
+    .filter((row) => row.rates.length > 0)
+    .map((row) => ({
+      key: row.key,
+      name: row.name,
+      channel: row.channel,
+      premiumSurchargeBps: row.premiumSurchargeBps,
+      partnerDiscountBps: row.partnerDiscountBps,
+      rates: row.rates.map((rate) => ({
+        durationDays: rate.durationDays,
+        priceTzs: rate.priceTzs.toString(),
+      })),
+    }));
+}
+
+/**
+ * Bookable public hotspots.
+ *
+ * A hotspot with no operating site cannot receive a paid campaign, so it is
+ * left out rather than offered and then refused at checkout.
+ */
+export async function advertiserHotspots(): Promise<AdvertiserHotspotView[]> {
+  const rows = await prisma.publicHotspot.findMany({
+    where: { active: true, siteId: { not: null } },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      city: true,
+      region: true,
+      category: true,
+      description: true,
+      imageUrl: true,
+    },
+  });
+  return rows;
+}
+
+function bookingQuoteView(
+  quote: Awaited<ReturnType<typeof quoteAdPricing>>,
+): AdvertiserBookingQuote {
+  return {
+    productKey: quote.productKey,
+    productName: quote.productName,
+    channel: quote.channel,
+    durationDays: quote.durationDays,
+    premium: quote.premium,
+    basePriceTzs: quote.basePriceTzs.toString(),
+    premiumSurchargeTzs: quote.premiumSurchargeTzs.toString(),
+    subtotalTzs: quote.subtotalTzs.toString(),
+    discountTotalTzs: quote.discountTotalTzs.toString(),
+    cashDueTzs: quote.cashDueTzs.toString(),
+    creditAppliedTzs: quote.creditAppliedTzs.toString(),
+    discounts: quote.discounts.map((discount) => ({
+      ...discount,
+      amountTzs: discount.amountTzs.toString(),
+    })),
+  };
+}
+
+export async function advertiserBookingQuote(
+  userId: string,
+  input: AdvertiserQuoteInput,
+): Promise<AdvertiserBookingQuote> {
+  const advertiser = await advertiserFor(userId);
+  const quote = await quoteAdPricing({
+    productKey: input.productKey,
+    durationDays: input.durationDays,
+    premium: input.premium,
+    buyer: { partner: false, priorCampaigns: 0, quantity: 1 },
+    advertiserId: advertiser.id,
+    partnerResellerId: null,
+    voucherCode: input.voucherCode,
+  });
+  return bookingQuoteView(quote);
+}
+
+/**
+ * Creates a self-service booking as a draft.
+ *
+ * The advertiser chooses a product, creative and (optionally) public hotspots.
+ * Placement and Explore category come from the product channel, never from the
+ * browser. Dates stay open until activation, so a slow review does not consume
+ * paid days — activation sets the sold period starting then.
+ */
+export async function createAdvertiserCampaign(
+  userId: string,
+  input: AdvertiserBookingInput,
+): Promise<AdvertiserCampaignView> {
+  const advertiser = await advertiserFor(userId);
+
+  const product = await prisma.adProduct.findUnique({
+    where: { key: input.productKey },
+    include: { rates: true },
+  });
+  if (!product) notFound("Advertising product not found");
+  if (!product.active) badRequest("This advertising product is not on sale");
+  const hasRate = product.rates.some(
+    (rate) => rate.active && rate.durationDays === input.durationDays,
+  );
+  if (!hasRate) badRequest("That duration is not sold for this product");
+
+  const explore = EXPLORE_CHANNELS.has(product.channel);
+  const placements = explore ? ["ads.explore"] : ["ads.banner"];
+  const exploreCategory = explore
+    ? (product.channel as AdExploreCategory)
+    : null;
+
+  let siteIds: string[] = [];
+  if (input.hotspotIds.length > 0) {
+    const unique = [...new Set(input.hotspotIds)];
+    const hotspots = await prisma.publicHotspot.findMany({
+      where: { id: { in: unique }, active: true, siteId: { not: null } },
+      select: { id: true, siteId: true },
+    });
+    if (hotspots.length !== unique.length) {
+      badRequest("One or more chosen hotspots cannot take this campaign");
+    }
+    siteIds = [...new Set(hotspots.map((row) => row.siteId!))];
+  }
+
+  const commercial = await quoteCommercialSnapshot({
+    advertiserId: advertiser.id,
+    productKey: input.productKey,
+    durationDays: input.durationDays,
+    premium: input.premium,
+    partnerResellerId: null,
+    partnerCode: null,
+    voucherCode: input.voucherCode,
+  });
+
+  const row = await prisma.$transaction(async (tx) => {
+    const created = await tx.adCampaign.create({
+      data: {
+        name: input.name,
+        status: "DRAFT",
+        placements,
+        creative: input.creative,
+        targeting: { resellerIds: [], siteIds },
+        startsAt: null,
+        endsAt: null,
+        exploreCategory,
+        createdByUserId: userId,
+        reviewState: "NOT_SUBMITTED",
+        ...commercial,
+      },
+      include: campaignIncludes,
+    });
+    await audit(tx, {
+      actorUserId: userId,
+      action: "ad_campaign.self_booked",
+      targetType: "AdCampaign",
+      targetId: created.id,
+      metadata: {
+        productKey: created.productKey,
+        cashDueTzs: created.cashDueTzs?.toString() ?? null,
+        hotspots: siteIds.length,
+      },
+    });
+    return created;
+  });
+  bumpCampaignGeneration();
+  return campaignWithPerformance(row, undefined);
 }

@@ -10,6 +10,8 @@ import {
 import {
   adAnalyticsQuerySchema,
   adMobilePaymentInputSchema,
+  advertiserBookingInputSchema,
+  advertiserQuoteInputSchema,
   UserRole,
   uuidSchema,
 } from "@advo/contracts";
@@ -22,11 +24,15 @@ import {
 } from "../../common/guards/session.guard.js";
 import { parse } from "../../common/http.js";
 import {
+  advertiserBookingQuote,
   advertiserCampaignAnalytics,
   advertiserDashboard,
+  advertiserHotspots,
   advertiserPaymentAttempts,
+  advertiserProducts,
   advertiserRenewalQuote,
   checkAdvertiserPaymentAttempt,
+  createAdvertiserCampaign,
   renewAdvertiserCampaign,
   startAdvertiserMobilePayment,
   submitAdvertiserCampaign,
@@ -52,6 +58,34 @@ export class AdvertiserController {
     return advertiserDashboard(
       actor.id,
       parse(adAnalyticsQuerySchema, query).days,
+    );
+  }
+
+  /** The products and durations an advertiser can buy right now. */
+  @Get("products")
+  products() {
+    return advertiserProducts();
+  }
+
+  /** Public hotspots that can receive a paid campaign. */
+  @Get("hotspots")
+  hotspots() {
+    return advertiserHotspots();
+  }
+
+  @Post("quote")
+  quote(@CurrentUser() actor: RequestActor, @Body() body: unknown) {
+    return advertiserBookingQuote(
+      actor.id,
+      parse(advertiserQuoteInputSchema, body),
+    );
+  }
+
+  @Post("campaigns")
+  createCampaign(@CurrentUser() actor: RequestActor, @Body() body: unknown) {
+    return createAdvertiserCampaign(
+      actor.id,
+      parse(advertiserBookingInputSchema, body),
     );
   }
 

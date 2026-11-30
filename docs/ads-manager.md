@@ -329,11 +329,33 @@ period is a later refinement.
 - The advertiser dashboard totals include pending reviews, so the queue is
   visible without opening every campaign.
 
+## Implemented: advertiser self-service new bookings (Phase Two, slice 13)
+
+- `GET /advertiser/products` lists active products with the durations actually
+  on sale; `GET /advertiser/hotspots` lists only public hotspots that operate a
+  site, so a marketing-only pin is never offered and then refused.
+- `POST /advertiser/quote` runs the same pricing engine the checkout uses, with
+  the advertiser already known (so first-time/returning rules are counted by the
+  server).
+- `POST /advertiser/campaigns` creates a **draft booking**: product, duration,
+  premium choice and reviewed creative come from the advertiser; placement and
+  Explore category are derived from the product channel on the server. Chosen
+  hotspots are resolved from public hotspot ids to their operating sites, and no
+  selection means the whole network.
+- The sold period starts when Advo activates the booking, not when it was
+  drafted: dates stay open through review, then activation sets `startsAt` and
+  `endsAt` from `durationDays`, so review time costs none of the advertiser's
+  paid days. Renewals keep their explicit dates.
+- The booking follows the same review → payment → activation path as a renewal.
+  The advertiser dashboard now has a **New campaign** dialog with live server
+  pricing, creative fields, and a hotspot picker; creating it offers immediate
+  submission for review.
+
 ## Next slices (in order)
 
-1. **Advertiser self-service new bookings** — renewals work today; a new
-   campaign still starts with Advo staff.
-2. **Promotions feed mixing** — paid Promotions campaigns already enter the
+1. **Promotions feed mixing** — paid Promotions campaigns already enter the
    Explore feed; the remaining gap is the Promotions channel's own surface.
-3. **Roles and permissions matrix** — add advertiser-scoped support and
+2. **Roles and permissions matrix** — add advertiser-scoped support and
    per-role limits on what each dashboard may change.
+3. **Advertiser creative uploads** — bookings use text and links today; an
+   advertiser-owned image upload would complete the creative surface.

@@ -50,7 +50,7 @@ async function assertPaidBeforeActivation(
  * The quote runs on the server; the snapshot is what the advertiser agreed to,
  * so a later catalogue change reprices new campaigns only.
  */
-async function commercialSnapshot(commercial: AdCampaignCommercial) {
+export async function quoteCommercialSnapshot(commercial: AdCampaignCommercial) {
   const advertiser = await prisma.advertiser.findUnique({
     where: { id: commercial.advertiserId },
     select: { id: true, active: true, name: true },
@@ -124,7 +124,7 @@ export async function listCampaigns() {
 export async function createCampaign(adminUserId: string, input: AdCampaignInput) {
   assertCampaignPlacements(input.placements);
   const commercial = input.commercial
-    ? await commercialSnapshot(input.commercial)
+    ? await quoteCommercialSnapshot(input.commercial)
     : null;
   if (input.status === "ACTIVE" && commercial && commercial.cashDueTzs > 0n) {
     badRequest(
@@ -172,7 +172,7 @@ export async function updateCampaign(adminUserId: string, campaignId: string, in
   // A null commercial means "keep the terms that were agreed"; changing the
   // creative or the dates must never silently reprice a sold campaign.
   const commercial = input.commercial
-    ? await commercialSnapshot(input.commercial)
+    ? await quoteCommercialSnapshot(input.commercial)
     : null;
   const row = await prisma.$transaction(async (tx) => {
     if (input.status === "ACTIVE") {
@@ -256,6 +256,24 @@ export async function setCampaignStatus(adminUserId: string, campaignId: string,
     // A draft that is switched on must still name at least one placement.
     assertCampaignPlacements(existing.placements);
   }
+  // A self-service booking is sold as a duration, not fixed dates: its paid
+  // period starts when Advo activates it, so review time costs no sold days.
+  const activatedPeriod =
+    status === "ACTIVE" &&
+    existing.startsAt === null &&
+    existing.endsAt === null &&
+    existing.durationDays
+      ? (() => {
+          const startsAt = new Date();
+          return {
+            startsAt,
+            endsAt: new Date(
+              startsAt.getTime() + existing.durationDays! * 86_400_000,
+            ),
+          };
+        })()
+      : null;
+
   const row = await prisma.$transaction(async (tx) => {
     if (status === "ACTIVE") {
       assertReviewApproved(existing);
@@ -263,7 +281,7 @@ export async function setCampaignStatus(adminUserId: string, campaignId: string,
     }
     await tx.adCampaign.update({
       where: { id: campaignId },
-      data: { status },
+      data: { status, ...(activatedPeriod ?? {}) },
     });
     if (status === "ACTIVE" && existing.status !== "ACTIVE") {
       await recognizeCampaignRevenue(tx, campaignId);
