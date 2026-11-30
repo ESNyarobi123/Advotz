@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, Res, UseGuards } from "@nestjs/common";
 import {
+  adAnalyticsQuerySchema,
   adBannerSlotInputSchema,
   adCampaignPaymentInputSchema,
   adDiscountInputSchema,
@@ -138,6 +139,10 @@ import {
   refundCampaignPayment,
   startCampaignMobilePayment,
 } from "../ads/campaign-payments.service.js";
+import {
+  advertisingOverview,
+  campaignAdAnalytics,
+} from "../ads/ad-analytics.service.js";
 import {
   createBannerSlot,
   listSiteBannerSlots,
@@ -590,6 +595,18 @@ export class AdminController {
   @Get("campaigns/:id/payment-attempts")
   paymentAttempts(@Param("id") campaignId: string) {
     return listCampaignPaymentAttempts(id(campaignId));
+  }
+
+  /** Real delivery for one campaign: unique reach, clicks and daily trend. */
+  @Get("campaigns/:id/analytics")
+  campaignAnalytics(@Param("id") campaignId: string, @Query() query: Record<string, string | undefined>) {
+    return campaignAdAnalytics(id(campaignId), parse(adAnalyticsQuerySchema, query).days);
+  }
+
+  /** Delivery across every campaign, for the Ads manager overview. */
+  @Get("ads/analytics")
+  adsAnalytics(@Query() query: Record<string, string | undefined>) {
+    return advertisingOverview(parse(adAnalyticsQuerySchema, query).days);
   }
 
   @Post("ad-payment-attempts/:id/check")

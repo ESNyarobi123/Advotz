@@ -629,6 +629,7 @@ model Site {
   /// Marketing locations that operate this site (usually zero or one).
   publicHotspots   PublicHotspot[]
   adBannerSlots    AdBannerSlot[]
+  adEvents         AdEvent[]
 
   @@unique([id, resellerId])
   @@index([resellerId, state])
@@ -1815,6 +1816,7 @@ model AdCampaign {
   payments AdCampaignPayment[]
   adPaymentAttempts AdPaymentAttempt[]
   bannerSlots AdBannerSlot[]
+  events AdEvent[]
 
   @@index([status, startsAt, endsAt])
   @@index([placements])
@@ -2110,4 +2112,41 @@ model MediaAsset {
   createdAt     DateTime       @default(now())
 
   @@index([kind, ownerType, ownerId, createdAt])
+}
+
+enum AdEventType {
+  IMPRESSION
+  CLICK
+}
+
+/**
+ * One delivered impression or one click on an advertising creative.
+ *
+ * Impressions are deduplicated by (campaign, visitor, day) with a partial unique
+ * index added by the migration, so a rotating carousel counts a real viewer
+ * once a day instead of once per rotation. A visitor key is a salted hash of
+ * the request address and user agent; the address itself is never stored.
+ */
+model AdEvent {
+  id         String      @id @default(uuid()) @db.Uuid
+  campaignId String      @db.Uuid
+  campaign   AdCampaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  siteId     String      @db.Uuid
+  site       Site        @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  placement  String
+  /// Sold banner position (1–6); null for a site-wide campaign or an Explore row.
+  position   Int?
+  type       AdEventType
+  /// Click destination: `detail`, `website`, `whatsapp` or `phone`.
+  target     String?
+  /// Salted hash of address + user agent; never the address itself.
+  visitorKey String
+  /// UTC day (`YYYY-MM-DD`) this event belongs to, for daily unique reach.
+  bucket     String
+  occurredAt DateTime    @default(now())
+
+  @@index([campaignId, type, occurredAt])
+  @@index([campaignId, visitorKey, bucket])
+  @@index([siteId, occurredAt])
+  @@index([occurredAt])
 }

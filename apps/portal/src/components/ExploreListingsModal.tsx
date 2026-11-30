@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { PortalModal } from "@/components/PortalModal";
+import { sponsoredCampaignId, trackExploreEvent } from "@/lib/ad-events";
 import type { PortalListing, PortalTheme } from "@/lib/portal-types";
 import { useLocale } from "@/lib/portal";
 
@@ -17,6 +18,7 @@ export function ExploreListingsModal({
   kind,
   refreshing = false,
   theme,
+  siteSlug,
 }: {
   open: boolean;
   onClose: () => void;
@@ -25,10 +27,25 @@ export function ExploreListingsModal({
   /** A fresh list is on its way; the current one stays readable meanwhile. */
   refreshing?: boolean;
   theme?: PortalTheme;
+  siteSlug?: string;
 }) {
   const { locale, t } = useLocale();
 
   const visible = useMemo(() => listings.filter((listing) => listing.kind === kind), [listings, kind]);
+
+  // A paid row counts as seen once while this dialog is open; the server keeps
+  // one view per guest per campaign per day.
+  const tracked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!open) return;
+    for (const listing of visible) {
+      if (!listing.sponsored) continue;
+      const campaignId = sponsoredCampaignId(listing.id);
+      if (!campaignId || tracked.current.has(campaignId)) continue;
+      tracked.current.add(campaignId);
+      trackExploreEvent(siteSlug, listing.id, "IMPRESSION");
+    }
+  }, [open, siteSlug, visible]);
 
   const formatDate = (value?: string | null) => {
     if (!value) return "";
@@ -147,6 +164,11 @@ export function ExploreListingsModal({
                     <a
                       className="rounded-lg px-3 py-1.5 text-xs font-bold text-white transition hover:brightness-110"
                       href={listing.link}
+                      onClick={() => {
+                        if (listing.sponsored) {
+                          trackExploreEvent(siteSlug, listing.id, "CLICK", "website");
+                        }
+                      }}
                       rel="noopener noreferrer"
                       style={{ background: "var(--advo-blue)" }}
                       target="_blank"
@@ -158,6 +180,11 @@ export function ExploreListingsModal({
                     <a
                       className="rounded-lg border px-3 py-1.5 text-xs font-bold"
                       href={`tel:${listing.contactPhone.replace(/[^\d+]/g, "")}`}
+                      onClick={() => {
+                        if (listing.sponsored) {
+                          trackExploreEvent(siteSlug, listing.id, "CLICK", "phone");
+                        }
+                      }}
                       style={{ borderColor: "var(--advo-blue)", color: "var(--advo-blue)" }}
                     >
                       {t("portal.listingCall")}

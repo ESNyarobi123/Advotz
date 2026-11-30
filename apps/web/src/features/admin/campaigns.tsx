@@ -26,6 +26,7 @@ import {
   type AdTheme,
 } from "@advo/contracts";
 import {
+  BarChart3,
   Clock,
   Megaphone,
   Pause,
@@ -48,6 +49,7 @@ import { CreativeUploader } from "@/features/common/creative-uploader";
 import { ReasonDialog } from "@/features/common/reason-dialog";
 import type { AdvertiserRow } from "@/features/admin/advertisers";
 import type { AdProductRow, AdQuoteRow } from "@/features/admin/ads-pricing";
+import { CampaignPerformanceModal } from "@/features/admin/ads-performance";
 import { api, errorMessage } from "@/lib/api";
 import { formValues, useAction, useResource } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
@@ -127,6 +129,9 @@ export function AdminCampaignsScreen() {
   const [paymentTarget, setPaymentTarget] = useState<AdCampaignView | null>(
     null,
   );
+  const [performanceTarget, setPerformanceTarget] = useState<
+    AdCampaignView | null
+  >(null);
   const [flash, setFlash] = useState<string | null>(null);
 
   const rows = campaigns.data ?? [];
@@ -274,6 +279,7 @@ export function AdminCampaignsScreen() {
                   key={campaign.id}
                   onEdit={setFormTarget}
                   onPayment={setPaymentTarget}
+                  onPerformance={setPerformanceTarget}
                   onReason={(kind, target) =>
                     setReasonTarget({ kind, campaign: target })
                   }
@@ -296,6 +302,15 @@ export function AdminCampaignsScreen() {
         open={paymentTarget !== null}
         onClose={() => setPaymentTarget(null)}
         onSaved={afterChange}
+      />
+
+      <CampaignPerformanceModal
+        campaign={
+          performanceTarget
+            ? { id: performanceTarget.id, name: performanceTarget.name }
+            : null
+        }
+        onClose={() => setPerformanceTarget(null)}
       />
 
       <ReasonDialog
@@ -375,11 +390,13 @@ function CampaignCard({
   campaign,
   onEdit,
   onPayment,
+  onPerformance,
   onReason,
 }: {
   campaign: AdCampaignView;
   onEdit: (campaign: AdCampaignView) => void;
   onPayment: (campaign: AdCampaignView) => void;
+  onPerformance: (campaign: AdCampaignView) => void;
   onReason: (
     kind: "end" | "activate" | "pause" | "refund",
     campaign: AdCampaignView,
@@ -563,6 +580,15 @@ function CampaignCard({
             {t("admin.campaigns.action.refund")}
           </Button>
         ) : null}
+        <Button
+          onPress={() => onPerformance(campaign)}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          <BarChart3 className="size-3.5" />
+          {t("admin.campaigns.action.performance")}
+        </Button>
         <Button
           className="ml-auto"
           isDisabled={ended}

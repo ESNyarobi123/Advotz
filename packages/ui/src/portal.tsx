@@ -1101,7 +1101,21 @@ export type PortalAdvertSlide = {
   phone?: string;
   url?: string;
   cta?: string;
+  /** Set for a platform campaign so its delivery can be measured. */
+  campaignId?: string;
+  placement?: "ads.banner" | "ads.explore";
+  /** Reserved banner position, when the campaign bought one. */
+  position?: number | null;
 };
+
+export type PortalAdvertTrackTarget = "detail" | "website" | "whatsapp" | "phone";
+
+/** Called when a campaign slide is seen or one of its actions is used. */
+export type PortalAdvertTrack = (
+  advert: PortalAdvertSlide,
+  event: "impression" | "click",
+  target?: PortalAdvertTrackTarget,
+) => void;
 
 export type PortalAdvertCarouselLabels = {
   badge: string;
@@ -1133,11 +1147,13 @@ export function PortalAdvertCarousel({
   intervalMs = 4500,
   labels,
   className,
+  onTrack,
 }: {
   adverts: PortalAdvertSlide[];
   intervalMs?: number;
   labels: PortalAdvertCarouselLabels;
   className?: string;
+  onTrack?: PortalAdvertTrack;
 }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -1177,9 +1193,25 @@ export function PortalAdvertCarousel({
     return () => clearInterval(id);
   }, [selectedAdvert, paused, reduced, count, intervalMs, move]);
 
+  const active = count === 0 ? 0 : Math.min(index, count - 1);
+  const activeAdvert = slides[active];
+  const activeCampaignId = activeAdvert?.campaignId ?? null;
+
+  // One impression per visible campaign slide. The server keeps only the first
+  // view of a campaign per guest per day, so rotation cannot inflate reach.
+  useEffect(() => {
+    if (!onTrack || !activeAdvert?.campaignId) return;
+    onTrack(activeAdvert, "impression");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCampaignId, active]);
+
+  const openDetail = (advert: PortalAdvertSlide) => {
+    onTrack?.(advert, "click", "detail");
+    setSelectedAdvert(advert);
+  };
+
   if (count === 0) return null;
 
-  const active = Math.min(index, count - 1);
   const playing = !selectedAdvert && !paused && !reduced && count > 1;
 
   return (
@@ -1209,11 +1241,11 @@ export function PortalAdvertCarousel({
               aria-hidden={i !== active}
               className="group relative h-full min-w-0 flex-[0_0_100%] cursor-pointer select-none overflow-hidden px-5 pb-12 pt-7 text-white transition focus:outline-none"
               key={`${advert.title}-${i}`}
-              onClick={() => setSelectedAdvert(advert)}
+              onClick={() => openDetail(advert)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  setSelectedAdvert(advert);
+                  openDetail(advert);
                 }
               }}
               role="button"
@@ -1290,6 +1322,7 @@ export function PortalAdvertCarousel({
           advert={selectedAdvert}
           labels={labels}
           onClose={() => setSelectedAdvert(null)}
+          onTrack={onTrack}
         />
       ) : null}
     </>
@@ -1300,10 +1333,12 @@ function PortalAdvertModal({
   advert,
   labels,
   onClose,
+  onTrack,
 }: {
   advert: PortalAdvertSlide;
   labels: PortalAdvertCarouselLabels;
   onClose: () => void;
+  onTrack?: PortalAdvertTrack;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -1435,7 +1470,19 @@ function PortalAdvertModal({
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
               <div className="flex min-w-0 items-center gap-2">
                 <PortalIcon className="size-4 shrink-0 text-slate-400" name="globe" />
-                <span className="truncate font-semibold text-slate-700 select-all">{advert.url}</span>
+                {/^https?:\/\//i.test(advert.url) ? (
+                  <a
+                    className="truncate font-semibold text-slate-700 underline decoration-slate-300 underline-offset-2 select-all hover:text-portal-orange"
+                    href={advert.url}
+                    onClick={() => onTrack?.(advert, "click", "website")}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    {advert.url}
+                  </a>
+                ) : (
+                  <span className="truncate font-semibold text-slate-700 select-all">{advert.url}</span>
+                )}
               </div>
               <button
                 className="shrink-0 text-xs font-bold text-portal-orange hover:underline"
@@ -1461,6 +1508,7 @@ function PortalAdvertModal({
                 <a
                   className="flex items-center justify-center gap-2 rounded-2xl bg-slate-100 px-4 py-3 text-xs font-bold text-slate-800 transition hover:bg-slate-200 active:scale-[0.98] sm:text-sm"
                   href={`tel:${cleanPhone}`}
+                  onClick={() => onTrack?.(advert, "click", "phone")}
                 >
                   <PortalIcon className="size-4 text-slate-600" name="phone" />
                   <span>{labels.call ?? "Piga simu"}</span>
@@ -1469,6 +1517,7 @@ function PortalAdvertModal({
                   <a
                     className="flex items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-4 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#20ba59] active:scale-[0.98] sm:text-sm"
                     href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Habari, nimeona tangazo lenu la "${advert.title}" kwenye WiFi portal.`)}`}
+                    onClick={() => onTrack?.(advert, "click", "whatsapp")}
                     rel="noopener noreferrer"
                     target="_blank"
                   >

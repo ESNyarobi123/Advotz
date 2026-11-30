@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowUpRight,
   BadgeDollarSign,
+  BarChart3,
   BookOpen,
   Briefcase,
   Building,
@@ -66,6 +67,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/advertisers": Building2,
   "/admin/banner-inventory": CalendarRange,
   "/admin/explore-placement": ListOrdered,
+  "/admin/ads-performance": BarChart3,
   "/admin/commissions": TrendingUp,
   "/admin/controllers": Cpu,
   "/admin/network": Wifi,
@@ -145,6 +147,7 @@ export const SECTIONS: Record<Role, NavSection[]> = {
       item("/admin/ads-pricing", "nav.adsPricing"),
       item("/admin/banner-inventory", "nav.bannerInventory"),
       item("/admin/explore-placement", "nav.explorePlacement"),
+      item("/admin/ads-performance", "nav.adsPerformance"),
     ]),
     section("system", "nav.group.system", [
       item("/admin/listings", "nav.listings"),

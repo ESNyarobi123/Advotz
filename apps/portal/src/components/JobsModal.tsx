@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PortalModal } from "@/components/PortalModal";
+import { sponsoredCampaignId, trackExploreEvent } from "@/lib/ad-events";
 import type { PortalListing, PortalListingKind, PortalTheme } from "@/lib/portal-types";
 import { useLocale } from "@/lib/portal";
 
@@ -15,6 +16,7 @@ export function JobsModal({
   listings,
   refreshing = false,
   theme,
+  siteSlug,
 }: {
   open: boolean;
   onClose: () => void;
@@ -22,6 +24,7 @@ export function JobsModal({
   /** A fresh list is on its way; the current one stays readable meanwhile. */
   refreshing?: boolean;
   theme?: PortalTheme;
+  siteSlug?: string;
 }) {
   const { t } = useLocale();
   const [kind, setKind] = useState<PortalListingKind>("JOB");
@@ -34,6 +37,20 @@ export function JobsModal({
 
   const visible = useMemo(() => listings.filter((listing) => listing.kind === kind), [listings, kind]);
   const detail = visible.find((listing) => listing.id === detailId) ?? null;
+
+  // A paid row counts as seen once while this dialog is open; the server keeps
+  // one view per guest per campaign per day.
+  const tracked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!open) return;
+    for (const listing of visible) {
+      if (!listing.sponsored) continue;
+      const campaignId = sponsoredCampaignId(listing.id);
+      if (!campaignId || tracked.current.has(campaignId)) continue;
+      tracked.current.add(campaignId);
+      trackExploreEvent(siteSlug, listing.id, "IMPRESSION");
+    }
+  }, [open, siteSlug, visible]);
 
   const tabs: Array<{ id: PortalListingKind; label: string }> = [
     { id: "JOB", label: t("portal.jobs") },
@@ -126,7 +143,12 @@ export function JobsModal({
                   {listing.summary ? <p className="mt-1.5 text-xs leading-relaxed text-[var(--advo-muted)]">{listing.summary}</p> : null}
                   <button
                     className="mt-2 w-full rounded-lg border py-1.5 text-xs font-bold transition"
-                    onClick={() => setDetailId(listing.id)}
+                    onClick={() => {
+                      if (listing.sponsored) {
+                        trackExploreEvent(siteSlug, listing.id, "CLICK", "detail");
+                      }
+                      setDetailId(listing.id);
+                    }}
                     style={{ borderColor: "var(--advo-blue)", color: "var(--advo-blue)" }}
                     type="button"
                   >

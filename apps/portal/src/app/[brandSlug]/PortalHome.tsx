@@ -169,6 +169,7 @@ export function PortalHome({
           config={config}
           content={bootstrap.site.content}
           isPreview={preview}
+          siteSlug={slug}
         />
       }
       business={bootstrap.site.business}

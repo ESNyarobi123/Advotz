@@ -8,9 +8,10 @@ import {
   type PortalAdvert,
   type PortalContent,
 } from "@advo/contracts";
-import { PortalAdvertCarousel, type PortalAdvertSlide } from "@advo/ui";
+import { PortalAdvertCarousel, type PortalAdvertSlide, type PortalAdvertTrack } from "@advo/ui";
+import { useCallback } from "react";
 import { usePortalPreviewAppearance } from "@/lib/portal-preview";
-import { useLocale } from "@/lib/portal";
+import { portalApi, useLocale } from "@/lib/portal";
 
 /**
  * A starter advert is a placeholder, not an advertisement.
@@ -46,7 +47,7 @@ const isPlaceholder = (advert: PortalAdvert) =>
  * a real guest never sees "your business, seen here" once something has been
  * published.
  */
-function slideOf(campaign: DeliveredAdCampaign): PortalAdvertSlide {
+function slideOf(campaign: DeliveredAdCampaign, position: number | null = null): PortalAdvertSlide {
   return {
     title: campaign.creative.title,
     copy: campaign.creative.description,
@@ -61,6 +62,9 @@ function slideOf(campaign: DeliveredAdCampaign): PortalAdvertSlide {
     phone: campaign.creative.phone,
     url: campaign.creative.url,
     cta: campaign.creative.cta,
+    campaignId: campaign.id,
+    placement: "ads.banner",
+    position,
   };
 }
 
@@ -70,6 +74,7 @@ export function HomeBanner({
   campaigns,
   bannerSlots,
   isPreview,
+  siteSlug,
 }: {
   content?: PortalContent;
   config?: EffectivePortalConfig | null;
@@ -77,21 +82,39 @@ export function HomeBanner({
   /** Seven reserved positions when this hotspot sells banner inventory. */
   bannerSlots?: DeliveredBannerSlot[] | null;
   isPreview?: boolean;
+  /** Guest portal slug; delivery is measured only when it is known. */
+  siteSlug?: string;
 }) {
   const { t } = useLocale();
   const previewAppearance = usePortalPreviewAppearance();
   const siteAdverts = content?.adverts ?? [];
   const previewing = Boolean(isPreview) || previewAppearance !== null;
 
+  const track = useCallback<PortalAdvertTrack>(
+    (advert, event, target) => {
+      if (previewing || !siteSlug || !advert.campaignId || !advert.placement) return;
+      void portalApi
+        .post(`/portal/sites/${encodeURIComponent(siteSlug)}/ads/events`, {
+          campaignId: advert.campaignId,
+          placement: advert.placement,
+          position: advert.position ?? null,
+          type: event === "impression" ? "IMPRESSION" : "CLICK",
+          target: target ?? null,
+        })
+        .catch(() => {});
+    },
+    [previewing, siteSlug],
+  );
+
   /* Admin campaigns eligible for the top banner placement */
   const campaignSlides: PortalAdvertSlide[] = (campaigns ?? [])
     .filter((c) => c.placement === "ads.banner" || !c.placement)
-    .map(slideOf);
+    .map((campaign) => slideOf(campaign));
 
   /* Reserved positions in order; unsold positions are skipped. */
   const slotSlides: PortalAdvertSlide[] = [...(bannerSlots ?? [])]
     .sort((a, b) => a.position - b.position)
-    .flatMap((slot) => (slot.campaign ? [slideOf(slot.campaign)] : []));
+    .flatMap((slot) => (slot.campaign ? [slideOf(slot.campaign, slot.position)] : []));
 
   /** The site's own adverts, minus the cards it was created with. */
   const siteSlides: PortalAdvertSlide[] = siteAdverts
@@ -148,6 +171,7 @@ export function HomeBanner({
     <PortalAdvertCarousel
       adverts={effectiveAdverts}
       intervalMs={content?.advertIntervalMs}
+      onTrack={track}
       labels={{
         badge: t("portal.advertBadge"),
         previous: t("portal.advertPrev"),

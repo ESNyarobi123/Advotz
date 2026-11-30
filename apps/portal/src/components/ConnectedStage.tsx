@@ -357,6 +357,7 @@ export function ConnectedStage({
         onClose={() => setJobsOpen(false)}
         open={jobsOpen}
         refreshing={refreshing}
+        siteSlug={slug}
         theme={theme}
       />
       <ExploreListingsModal
@@ -365,6 +366,7 @@ export function ConnectedStage({
         onClose={() => setExploreListing(null)}
         open={exploreListing !== null}
         refreshing={refreshing}
+        siteSlug={slug}
         theme={theme}
       />
       <PromotionModal

@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Header, Param, Post, Query, Req } from "@nestjs/common";import {
+  adEventInputSchema,
   grantRecoverySchema,
   portalContextInputSchema,
   portalOrderInputSchema,
@@ -7,7 +8,8 @@ import { Body, Controller, Get, Header, Param, Post, Query, Req } from "@nestjs/
   voucherRedeemSchema,
 } from "@advo/contracts";
 import { z } from "zod";
-import { clientIp, parse, type HttpRequest } from "../../common/http.js";
+import { clientIp, headerString, parse, type HttpRequest } from "../../common/http.js";
+import { recordPortalAdEvent } from "../ads/ad-analytics.service.js";
 import { kickOutbox } from "../outbox/outbox.dispatcher.js";
 import {
   activateGrant,
@@ -88,6 +90,22 @@ export class PortalController {
   @Get("sites/:slug/ads/:placement")
   ads(@Param("slug") slug: string, @Param("placement") placement: string) {
     return portalAds(parse(slugSchema, slug), placement);
+  }
+
+  /**
+   * Records one impression or click for a campaign this hotspot may serve.
+   * The server deduplicates impressions per visitor per day.
+   */
+  @Post("sites/:slug/ads/events")
+  adEvent(@Param("slug") slug: string, @Body() body: unknown, @Req() req: HttpRequest) {
+    return recordPortalAdEvent(
+      parse(slugSchema, slug),
+      parse(adEventInputSchema, body),
+      {
+        ip: clientIp(req),
+        userAgent: headerString(req.headers["user-agent"]) ?? null,
+      },
+    );
   }
 
   /**

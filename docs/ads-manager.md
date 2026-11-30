@@ -204,11 +204,36 @@ period is a later refinement.
 - Nothing is charged by conversion: the admin records the payment and activates
   the draft through the campaign screen.
 
+## Implemented: delivery analytics (Phase Two, slice 8)
+
+- `AdEvent` records one impression or click with the placement, sold position,
+  click destination and a salted visitor key. The address itself is never
+  stored; impressions are deduplicated by (campaign, visitor, UTC day) with a
+  partial unique index, so a rotating carousel counts a real viewer once a day
+  instead of once per rotation.
+- `POST /portal/sites/:slug/ads/events` is public and rate-limited. The server
+  re-checks that the campaign is running on that hotspot and placement now, and
+  that a sold banner position is actually reserved for it, so a stale page or a
+  forged call cannot create reach that was never delivered.
+- The guest portal reports:
+  - a banner slide when it becomes visible, plus clicks on the slide (detail),
+    the website link, WhatsApp and phone;
+  - an Explore sponsored row when its list opens, plus website, phone and
+    detail clicks.
+- `GET /admin/campaigns/:id/analytics?days=30` returns impressions, unique
+  viewers, clicks, CTR, clicks by action and a zero-filled daily series.
+- `GET /admin/ads/analytics?days=30` returns the same totals across every
+  campaign plus the best twenty campaigns by impressions.
+- Admin → Ads manager → Performance shows the measured totals, daily delivery
+  and the campaign table; each campaign card also opens its own performance
+  dialog.
+- Events are kept as delivery evidence: ending a campaign keeps its history.
+
 ## Next slices (in order)
 
 1. **Advertiser accounts and self-service** — registration, ownership
    verification, dashboard and renewals.
 2. **Partner referral commissions** — referral codes, commission policies per
    partner package, free credits and reversals.
-3. **Analytics** — impression/click events (real visibility, not seven per page
-   view), campaign performance and the revenue dashboard.
+3. **Revenue dashboard** — paid advertising against recognised revenue, by
+   channel, advertiser and partner.

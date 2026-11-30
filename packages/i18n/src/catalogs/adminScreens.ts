@@ -1447,6 +1447,39 @@ export const adminScreensEn = {
   "admin.explorePlacement.saved": "Placement settings saved.",
   "admin.explorePlacement.note":
     "Paid campaigns rotate hourly, so competing campaigns share premium positions fairly.",
+  "admin.adsPerformance.eyebrow": "Advertising · Measurement",
+  "admin.adsPerformance.title": "Ad performance",
+  "admin.adsPerformance.description":
+    "Real delivery from the guest portal: impressions, unique viewers, clicks and click-through for every sold campaign.",
+  "admin.adsPerformance.window": "Window",
+  "admin.adsPerformance.days": "{count} days",
+  "admin.adsPerformance.impressions": "Impressions",
+  "admin.adsPerformance.uniqueViewers": "Unique viewers",
+  "admin.adsPerformance.clicks": "Clicks",
+  "admin.adsPerformance.ctr": "Click-through",
+  "admin.adsPerformance.hintPeriod": "Last {days} days of delivery.",
+  "admin.adsPerformance.uniqueHint":
+    "One view per person per campaign per day.",
+  "admin.adsPerformance.trendTitle": "Daily delivery",
+  "admin.adsPerformance.trendHint":
+    "How many people saw a creative and how many acted, per day.",
+  "admin.adsPerformance.byTarget": "Clicks by action",
+  "admin.adsPerformance.noClicks": "No clicks in this period.",
+  "admin.adsPerformance.target.detail": "Opened details",
+  "admin.adsPerformance.target.website": "Website",
+  "admin.adsPerformance.target.whatsapp": "WhatsApp",
+  "admin.adsPerformance.target.phone": "Phone call",
+  "admin.adsPerformance.campaignsTitle": "Campaign performance",
+  "admin.adsPerformance.campaignsHint":
+    "Every campaign that delivered something in this window.",
+  "admin.adsPerformance.columnCampaign": "Campaign",
+  "admin.adsPerformance.noCampaigns":
+    "No campaign has recorded delivery in this window yet.",
+  "admin.adsPerformance.modalTitle": "{name} · Performance",
+  "admin.adsPerformance.modalDescription":
+    "Delivery of this campaign in the last {days} days.",
+  "admin.adsPerformance.close": "Close",
+  "admin.campaigns.action.performance": "Performance",
   "admin.campaigns.form.exploreCategory": "Explore category",
   "admin.campaigns.form.exploreCategoryHint":
     "Where this creative appears in Explore; the banner ignores it.",
@@ -4865,6 +4898,40 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.explorePlacement.saved": "Mipangilio ya mpangilio imehifadhiwa.",
   "admin.explorePlacement.note":
     "Kampeni za kulipia huzunguka kila saa, hivyo zinashiriki nafasi maalum kwa haki.",
+  "admin.adsPerformance.eyebrow": "Utangazaji · Vipimo",
+  "admin.adsPerformance.title": "Utendaji wa matangazo",
+  "admin.adsPerformance.description":
+    "Uwasilishaji halisi kutoka portal ya mgeni: maonyesho, watazamaji wa kipekee, mibofyo na kiwango cha mibofyo kwa kila kampeni iliyouzwa.",
+  "admin.adsPerformance.window": "Kipindi",
+  "admin.adsPerformance.days": "{count} siku",
+  "admin.adsPerformance.impressions": "Maonyesho",
+  "admin.adsPerformance.uniqueViewers": "Watazamaji wa kipekee",
+  "admin.adsPerformance.clicks": "Mibofyo",
+  "admin.adsPerformance.ctr": "Kiwango cha mibofyo",
+  "admin.adsPerformance.hintPeriod":
+    "Uwasilishaji wa siku {days} zilizopita.",
+  "admin.adsPerformance.uniqueHint":
+    "Mtazamo mmoja kwa mtu, kwa kampeni, kwa siku.",
+  "admin.adsPerformance.trendTitle": "Uwasilishaji wa kila siku",
+  "admin.adsPerformance.trendHint":
+    "Watu wangapi waliona ubunifu na wangapi walichukua hatua, kwa siku.",
+  "admin.adsPerformance.byTarget": "Mibofyo kwa hatua",
+  "admin.adsPerformance.noClicks": "Hakuna mibofyo katika kipindi hiki.",
+  "admin.adsPerformance.target.detail": "Kufungua maelezo",
+  "admin.adsPerformance.target.website": "Tovuti",
+  "admin.adsPerformance.target.whatsapp": "WhatsApp",
+  "admin.adsPerformance.target.phone": "Simu",
+  "admin.adsPerformance.campaignsTitle": "Utendaji wa kampeni",
+  "admin.adsPerformance.campaignsHint":
+    "Kila kampeni iliyowasilisha kitu katika kipindi hiki.",
+  "admin.adsPerformance.columnCampaign": "Kampeni",
+  "admin.adsPerformance.noCampaigns":
+    "Hakuna kampeni iliyorekodi uwasilishaji katika kipindi hiki bado.",
+  "admin.adsPerformance.modalTitle": "{name} · Utendaji",
+  "admin.adsPerformance.modalDescription":
+    "Uwasilishaji wa kampeni hii katika siku {days} zilizopita.",
+  "admin.adsPerformance.close": "Funga",
+  "admin.campaigns.action.performance": "Utendaji",
   "admin.campaigns.form.exploreCategory": "Kundi la Explore",
   "admin.campaigns.form.exploreCategoryHint":
     "Mahali ubunifu huu unaonekana kwenye Explore; bango haliathiriki.",
