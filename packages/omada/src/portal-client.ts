@@ -37,8 +37,10 @@ export class OmadaPortalClient {
     });
     const body = res.body as { errorCode?: number; msg?: string; result?: { token?: string } } | null;
     if (res.status !== 200 || !body || body.errorCode !== 0 || !body.result?.token) {
+      // Keep the Controller's own sentence: "-30110" alone hides the real cause,
+      // e.g. "you have no permission of any site".
       throw new ControllerError(
-        `Hotspot operator login failed (HTTP ${res.status}, errorCode ${body?.errorCode ?? "n/a"})`,
+        `Hotspot operator login failed (HTTP ${res.status}, errorCode ${body?.errorCode ?? "n/a"}${body?.msg ? `: ${body.msg}` : ""})`,
         "auth",
         false,
         body?.errorCode,
@@ -65,6 +67,22 @@ export class OmadaPortalClient {
         });
     }
     return this.refreshing;
+  }
+
+  /**
+   * Proves the operator account can actually log in.
+   *
+   * A Controller that answers its management API can still refuse every guest
+   * authorization — an operator with no site permission does exactly that — so
+   * health checks must exercise this login, not only reachability.
+   */
+  async probe(): Promise<{ ok: true } | { ok: false; detail: string }> {
+    try {
+      await this.ensureSession(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, detail: err instanceof Error ? err.message : String(err) };
+    }
   }
 
   async authorize(input: ClientAuthorizationInput): Promise<AuthorizationResult> {

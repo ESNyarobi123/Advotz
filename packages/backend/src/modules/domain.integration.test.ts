@@ -71,6 +71,7 @@ import {
   updatePromotionRequestState,
 } from "./platform/listings.service.js";
 import {
+  activateGrantNow,
   joinGrant,
   revokeGrant,
   sweepGrants,
@@ -1141,6 +1142,28 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
       (await prisma.order.findUniqueOrThrow({ where: { id: order.id } }))
         .fulfillmentState,
     ).toBe("FAILED");
+  });
+
+  it("lets the guest retry a device the Controller rejected", async () => {
+    const order = await prisma.order.findFirstOrThrow({
+      where: { requestIdempotencyKey: "portal-order-reject" },
+    });
+    const grant = await prisma.accessGrant.findFirstOrThrow({
+      where: { orderId: order.id },
+      include: { devices: true },
+    });
+    expect(grant.devices[0]!.authState).toBe("FAILED");
+
+    // The guest taps Connect again: a platform-side rejection must be retryable
+    // while the paid grant is still open, or they would have to buy twice.
+    const result = await activateGrantNow(grant.id);
+    expect(result.scheduled).toBe(1);
+    const device = await prisma.accessGrantDevice.findUniqueOrThrow({
+      where: { id: grant.devices[0]!.id },
+    });
+    expect(device.authState).toBe("RESERVED");
+    expect(device.attempts).toBe(0);
+    expect(device.lastError).toBeNull();
   });
 
   it("sweeping an ended grant deauthorizes its devices on the Controller", async () => {

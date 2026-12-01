@@ -37,7 +37,9 @@ The values above are **placeholders showing the shape**, not real Omada routes.
 
 ## 2. External portal: Hotspot Operator API (guest authorization)
 
-Used to authorize a guest's MAC after payment. The paths are documented by TP-Link for external portal servers:
+Used to authorize a guest's MAC after payment. The account must be a **Hotspot Operator created in Site view → Hotspot → Operators with at least one site ticked under Site Privileges**. An operator with no site privilege logs in with errorCode `-30110` and the message "Failed to log in to the controller because you have no permission of any site"; the Advo error now keeps that sentence. `inspectController` probes the operator login as well as management reachability, so this shows as a degraded Controller before guests pay.
+
+The paths are documented by TP-Link for external portal servers:
 
 | Step | Request |
 |---|---|

@@ -63,11 +63,26 @@ export async function activateGrantNow(grantId: string) {
     await tx.$queryRaw`SELECT id FROM "AccessGrant" WHERE id = ${grantId}::uuid FOR UPDATE`;
     const grant = await tx.accessGrant.findUniqueOrThrow({ where: { id: grantId } });
     if (grant.state !== "PENDING_ACTIVATION") return { state: grant.state, scheduled: 0 };
+    // A device whose authorization was rejected (a Controller or operator
+    // failure, not the guest's fault) is retryable while the grant is still
+    // waiting: the paid guest must be able to recover once the Controller is
+    // fixed, instead of buying again.
     const devices = await tx.accessGrantDevice.findMany({
-      where: { grantId, authState: { in: ["RESERVED", "UNKNOWN"] } },
-      select: { id: true },
+      where: {
+        grantId,
+        authState: { in: ["RESERVED", "UNKNOWN", "FAILED"] },
+      },
+      select: { id: true, authState: true },
     });
-    for (const device of devices) await scheduleAuthorize(tx, device.id);
+    for (const device of devices) {
+      if (device.authState === "FAILED") {
+        await tx.accessGrantDevice.update({
+          where: { id: device.id },
+          data: { authState: "RESERVED", attempts: 0, lastError: null },
+        });
+      }
+      await scheduleAuthorize(tx, device.id);
+    }
     return { state: grant.state, scheduled: devices.length };
   });
 }
@@ -517,7 +532,57 @@ export async function sweepGrants(now = new Date()) {
       if (g.orderId) await tx.order.update({ where: { id: g.orderId }, data: { fulfillmentState: "NEEDS_REVIEW" } });
     });
   }
-  return { expired, activationFailed: stale.length };
+
+  // A grant whose candidate clock ran out while it was still waiting is the
+  // same dead end: activation began (so the deadline no longer applies) but the
+  // guest never got online. Close it instead of leaving it PENDING forever.
+  const lapsed = await prisma.accessGrant.findMany({
+    where: {
+      state: "PENDING_ACTIVATION",
+      candidateExpiresAt: { lte: now },
+    },
+    select: { id: true, orderId: true },
+    take: 500,
+  });
+  for (const g of lapsed) {
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "AccessGrant" WHERE id = ${g.id}::uuid FOR UPDATE`;
+      const current = await tx.accessGrant.findUniqueOrThrow({ where: { id: g.id } });
+      if (
+        current.state !== "PENDING_ACTIVATION" ||
+        !current.candidateExpiresAt ||
+        current.candidateExpiresAt > now
+      ) {
+        return;
+      }
+      await tx.accessGrant.update({
+        where: { id: g.id },
+        data: { state: "ACTIVATION_FAILED" },
+      });
+      await tx.accessGrantDevice.updateMany({
+        where: {
+          grantId: g.id,
+          authState: { in: ["RESERVED", "UNKNOWN", "AUTHORIZING"] },
+        },
+        data: {
+          authState: "FAILED",
+          lastError: "Grant expired before activation",
+        },
+      });
+      if (g.orderId) {
+        await tx.order.update({
+          where: { id: g.orderId },
+          data: { fulfillmentState: "NEEDS_REVIEW" },
+        });
+      }
+    });
+  }
+
+  return {
+    expired,
+    activationFailed: stale.length,
+    candidateLapsed: lapsed.length,
+  };
 }
 
 export async function listGrants(resellerId: string, filter: { state?: GrantState; siteId?: string }) {

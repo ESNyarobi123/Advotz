@@ -161,25 +161,27 @@ export class LiveOmadaAdapter implements OmadaControllerAdapter {
   }
 
   async inspectController(): Promise<ControllerInspection> {
+    let inspection: ControllerInspection;
     try {
       if (this.openApi?.has("controllerInfo")) {
         const info = (await this.openApi.call("controllerInfo", {})) as { controllerVer?: string; omadacId?: string } | null;
-        return {
+        inspection = {
           type: "omada",
           version: info?.controllerVer ?? this.config.version,
           controllerId: info?.omadacId ?? this.config.omadacId,
           reachable: true,
           detail: "controllerInfo operation from the verified contract",
         };
+      } else {
+        const res = await this.transport.request("GET", "/");
+        inspection = {
+          type: "omada",
+          version: this.config.version,
+          controllerId: this.config.omadacId,
+          reachable: res.status > 0 && res.status < 500,
+          detail: `TLS reachability only (HTTP ${res.status}); version is the configured value`,
+        };
       }
-      const res = await this.transport.request("GET", "/");
-      return {
-        type: "omada",
-        version: this.config.version,
-        controllerId: this.config.omadacId,
-        reachable: res.status > 0 && res.status < 500,
-        detail: `TLS reachability only (HTTP ${res.status}); version is the configured value`,
-      };
     } catch (err) {
       return {
         type: "omada",
@@ -189,6 +191,21 @@ export class LiveOmadaAdapter implements OmadaControllerAdapter {
         detail: err instanceof Error ? err.message : String(err),
       };
     }
+
+    // The manager API answering proves nothing about guest access. Test the
+    // hotspot operator login too, or an operator with no site permission looks
+    // healthy while every paid guest stays offline.
+    if (this.portal) {
+      const probe = await this.portal.probe();
+      if (!probe.ok) {
+        return {
+          ...inspection,
+          reachable: false,
+          detail: `Hotspot operator login failed: ${probe.detail}`,
+        };
+      }
+    }
+    return inspection;
   }
 
   async getCapabilities(): Promise<ControllerCapabilities> {
