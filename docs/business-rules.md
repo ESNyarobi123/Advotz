@@ -18,6 +18,7 @@ These are the rules as implemented. Where a value is a business decision (prices
 ## Platform subscriptions
 
 - An Admin creates plans with a price, period in days, limits (sites, devices, packages) and an optional trial length. A plan change creates a new version, and existing invoices keep their snapshot.
+- **Capacity belongs to the plan.** A capacity tier groups plans in the catalog and seeds a new plan's limits, but every plan (including the Partner and Independent options of one tier) owns its own sites/devices/packages and may differ. Re-capping a tier changes the default for new plans only; it never rewrites an existing plan.
 - **Trial:** once per Reseller, and only for a verified, active Reseller on a trial-eligible plan. The length comes from the plan and is not hard-coded.
 - **Payment:** activation happens once per paid invoice, even if the webhook is redelivered. A renewal extends from the later of now and the current period end.
 - **Expiry:** the sweeper marks lapsed subscriptions `EXPIRED`. There is **no grace period** and `PAST_DUE` is never set. A Reseller with an expired subscription cannot make new sales, but paid guest grants that already exist are honoured.

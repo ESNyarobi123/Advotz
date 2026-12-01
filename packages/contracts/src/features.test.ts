@@ -368,7 +368,7 @@ describe("plan catalog axes", () => {
     expect(issues.map((issue) => issue.key)).toContain("ads.banner");
   });
 
-  it("holds a tagged tier to the capacity its admin gives it", () => {
+  it("lets a tagged plan keep its own capacity", () => {
     const starter = DEFAULT_PLAN_TIERS.find((tier) => tier.key === "starter")!;
     const exact = planFeaturesWithDefaults({
       ...brandControl,
@@ -376,18 +376,19 @@ describe("plan catalog axes", () => {
     });
     expect(validatePlanFeatures(exact, { tierKey: "starter" })).toEqual([]);
 
-    const wrong = planFeaturesWithDefaults({
+    // The tier seeds the draft; the plan owns its limits.
+    const different = planFeaturesWithDefaults({
       ...brandControl,
       limits: { sites: 10, devices: 30, wifi_packages_per_site: 15 },
     });
     expect(
-      validatePlanFeatures(wrong, { tierKey: "starter" }).some(
+      validatePlanFeatures(different, { tierKey: "starter" }).some(
         (issue) => issue.key === "limits",
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
-  it("follows the admin's live tier list, not the seeded one", () => {
+  it("still requires a known tier from the admin's live list", () => {
     const growth = {
       ...DEFAULT_PLAN_TIERS.find((tier) => tier.key === "growth")!,
       limits: { sites: 25, devices: 60, wifi_packages_per_site: 20 },
@@ -395,17 +396,13 @@ describe("plan catalog axes", () => {
     const tiers = [growth];
     const raised = planFeaturesWithDefaults({
       ...brandControl,
-      limits: growth.limits,
+      limits: { sites: 3, devices: 3, wifi_packages_per_site: 3 },
     });
 
     expect(validatePlanFeatures(raised, { tierKey: "growth", tiers })).toEqual(
       [],
     );
-    expect(
-      validatePlanFeatures(raised, { tierKey: "growth" }).some(
-        (issue) => issue.key === "limits",
-      ),
-    ).toBe(true);
+    // The live list no longer contains "starter" before it is seeded there.
     expect(
       validatePlanFeatures(raised, { tierKey: "starter", tiers }).some(
         (issue) => issue.key === "tierKey",

@@ -123,7 +123,7 @@ describe("capacity tiers", () => {
     ).toBe(false);
   });
 
-  it("publishes against the tier's current capacity, not the old one", async () => {
+  it("publishes each plan on its own capacity, whatever the tier holds", async () => {
     const plan = {
       code: "growth-partner",
       name: "Growth · Partner",
@@ -152,33 +152,18 @@ describe("capacity tiers", () => {
       (await loadCapacityTiers()).find((tier) => tier.key === "growth")?.limits,
     ).toEqual({ sites: 25, devices: 60, wifi_packages_per_site: 20 });
 
+    // The other option of the same tier may sell a different capacity; the tier
+    // is a catalog placement, not the plan's limit.
     await expect(
       upsertPlan(adminId, {
         ...plan,
         code: "growth-independent",
-        features: tierFeatures(5, 12, 8),
-      }),
-    ).rejects.toThrow(/must match its tier/);
-
-    await expect(
-      upsertPlan(adminId, {
-        ...plan,
-        code: "growth-independent",
-        features: tierFeatures(25, 60, 20),
+        features: tierFeatures(2, 4, 3),
       }),
     ).resolves.toBeTruthy();
   });
 
-  it("re-caps every plan tagged with the tier", async () => {
-    const before = await prisma.platformPlan.findFirstOrThrow({
-      where: { code: "growth-partner" },
-    });
-    // The previous test already re-capped growth to 25/60/20, and the tagged
-    // plan must have followed instead of keeping the capacity it was sold at.
-    expect(before.maxSites).toBe(25);
-    expect(before.maxDevices).toBe(60);
-    expect(before.maxPackages).toBe(20);
-
+  it("leaves tagged plans on their own capacity when the tier is re-capped", async () => {
     const updated = await updateCapacityTier(adminId, "growth", {
       label: "Growth",
       limits: { sites: 8, devices: 18, wifi_packages_per_site: 9 },
@@ -187,22 +172,29 @@ describe("capacity tiers", () => {
     });
     expect(updated.planCount).toBe(2);
 
-    const plans = await prisma.platformPlan.findMany({
-      where: { tierKey: "growth" },
+    const partner = await prisma.platformPlan.findFirstOrThrow({
+      where: { code: "growth-partner" },
     });
-    expect(plans).toHaveLength(2);
-    for (const plan of plans) {
-      expect(plan.maxSites).toBe(8);
-      expect(plan.maxDevices).toBe(18);
-      expect(plan.maxPackages).toBe(9);
-      expect(planFeaturesWithDefaults(plan.features).limits).toEqual({
-        sites: 8,
-        devices: 18,
-        wifi_packages_per_site: 9,
-      });
-    }
+    expect(partner.maxSites).toBe(5);
+    expect(partner.maxDevices).toBe(12);
+    expect(partner.maxPackages).toBe(8);
+    expect(planFeaturesWithDefaults(partner.features).limits).toEqual({
+      sites: 5,
+      devices: 12,
+      wifi_packages_per_site: 8,
+    });
 
-    // The re-capped plan now matches its tier, so the editor can save again.
+    const independent = await prisma.platformPlan.findFirstOrThrow({
+      where: { code: "growth-independent" },
+    });
+    expect(independent.maxSites).toBe(2);
+    expect(planFeaturesWithDefaults(independent.features).limits).toEqual({
+      sites: 2,
+      devices: 4,
+      wifi_packages_per_site: 3,
+    });
+
+    // A new plan can still start from the tier's current capacity.
     await expect(
       upsertPlan(adminId, {
         code: "growth-ent",

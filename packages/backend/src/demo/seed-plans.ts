@@ -173,11 +173,11 @@ export type PlansSeedResult = { created: string[]; skipped: string[] };
  * the admin-managed capacity tiers + `applyPlanType` rather than from
  * hand-written JSON:
  *
- * - The capacity numbers come from the tier, so both options of a tier are
- *   guaranteed identical — `validatePlanFeatures` refuses anything else.
- * - The only difference between the two options is the advertising axis. Branding,
- *   package cards, payments and every management tool stay the same, which is what
- *   the sheet promises with "same package, same management tools".
+ * - Each plan starts from its tier's current capacity. The plan owns those
+ *   limits afterwards, so the two options of a tier may diverge.
+ * - The difference built here is only the advertising axis. Branding, package
+ *   cards, payments and every management tool stay the same, which is what the
+ *   sheet promises with "same package, same management tools".
  *
  * Prices are the ones on the proposed sheet and stay `isDemo` until the business
  * confirms them; `priceFrom` marks Enterprise, which is sold on request.
@@ -357,8 +357,8 @@ export async function seedPlanCatalog(
       "Run `pnpm admin:bootstrap` first — the plans seed never creates an Admin password.",
     );
 
-  // Read the admin-managed tiers so the capacity on each plan is the tier's,
-  // not a copy of the defaults that could drift after an admin edits them.
+  // Read the admin-managed tiers so each new plan starts from the tier's
+  // current capacity rather than a stale copy of the defaults.
   const seeds = catalogPlans(await loadCapacityTiers());
   const result: PlansCatalogResult = { created: [], updated: [], skipped: [] };
   for (const seed of seeds) {

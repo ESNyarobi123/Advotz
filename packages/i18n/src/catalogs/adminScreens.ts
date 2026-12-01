@@ -970,7 +970,7 @@ export const adminScreensEn = {
   "admin.plans.form.done": "Done",
   "admin.plans.form.tier": "Capacity tier",
   "admin.plans.form.tierHint":
-    "Starter, Growth, Business Pro and Enterprise own their capacity. Picking a tier fills the limits; the two commercial options of a tier must share them.",
+    "The tier places the plan in the catalog and copies its capacity as a starting point. This plan keeps its own limits, so Partner and Independent options can differ.",
   "admin.plans.form.tierNone": "Not in the package grid",
   "admin.plans.form.planType": "Commercial option",
   "admin.plans.form.planTypeHint":
@@ -1058,7 +1058,7 @@ export const adminScreensEn = {
   "admin.plans.limits.packagesPerSite": "Active packages per site",
   "admin.plans.limits.unlimited": "Unlimited",
   "admin.plans.limits.note":
-    "Limits are non-destructive: a downgrade leaves existing sites and packages in place and only blocks additions.",
+    "These limits belong to this plan, not its tier. They are non-destructive: a downgrade leaves existing sites and packages in place and only blocks additions.",
   "admin.plans.issues.title": "{count} problem(s) would block publishing",
   "admin.plans.issues.ok": "Nothing blocks publishing.",
   "admin.plans.preview.title": "Preview as a new reseller",
@@ -1088,7 +1088,7 @@ export const adminScreensEn = {
   "admin.tiers.eyebrow": "Platform · Capacity",
   "admin.tiers.title": "Capacity tiers",
   "admin.tiers.description":
-    "Each tier owns the sites, access points and packages a plan may offer. Plans tagged with a tier must match its numbers before they can be published.",
+    "A tier groups plans in the catalog and provides the default sites, access points and packages for new plans. Every plan owns its own limits, so it can differ from the tier.",
   "admin.tiers.new": "New tier",
   "admin.tiers.empty": "No capacity tiers yet.",
   "admin.tiers.state.active": "Active",
@@ -1112,7 +1112,7 @@ export const adminScreensEn = {
     "Tier “{label}” is no longer offered for new plans.",
   "admin.tiers.activated": "Tier “{label}” is offered for new plans again.",
   "admin.tiers.capacityNote":
-    "Changing a tier's capacity does not rewrite plans already published on it; edit each affected plan to match, or it will fail validation on its next publish.",
+    "Changing a tier's capacity updates the default for new plans and nothing else; plans already using the tier keep their own limits.",
   "admin.tiers.form.titleCreate": "New capacity tier",
   "admin.tiers.form.titleEdit": "Edit {label}",
   "admin.tiers.form.description":
@@ -4613,7 +4613,7 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.plans.form.done": "Imekamilika",
   "admin.plans.form.tier": "Kiwango cha uwezo",
   "admin.plans.form.tierHint":
-    "Starter, Growth, Business Pro na Enterprise zinamiliki uwezo wake. Kuchagua kiwango hujaza vikomo; chaguo mbili za kibiashara za kiwango kimoja lazima zilingane.",
+    "Kiwango hukiweka mpango kwenye katalogi na kunakili uwezo wake kama mahali pa kuanzia. Mpango huu unabaki na vikomo vyake, kwa hiyo chaguo za Partner na Independent zinaweza kutofautiana.",
   "admin.plans.form.tierNone": "Nje ya gridi ya vifurushi",
   "admin.plans.form.planType": "Chaguo la kibiashara",
   "admin.plans.form.planTypeHint":
@@ -4703,7 +4703,7 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
     "Vifurushi vinavyotumika kwa kila tovuti",
   "admin.plans.limits.unlimited": "Bila kikomo",
   "admin.plans.limits.note":
-    "Vikomo haviharibu: kupunguza mpango huacha tovuti na vifurushi vilivyopo na huzuia nyongeza pekee.",
+    "Vikomo hivi ni vya mpango huu, si vya kiwango chake. Haviharibu: kupunguza huacha tovuti na vifurushi vilivyopo na huzuia nyongeza pekee.",
   "admin.plans.issues.title": "Shida {count} zitazuia kuchapisha",
   "admin.plans.issues.ok": "Hakuna kizuizi cha kuchapisha.",
   "admin.plans.preview.title": "Onyesho kama muuzaji mpya",
@@ -4733,7 +4733,7 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.tiers.eyebrow": "Jukwaa · Uwezo",
   "admin.tiers.title": "Viwango vya uwezo",
   "admin.tiers.description":
-    "Kila kiwango kinamiliki tovuti, vituo vya mtandao na vifurushi ambavyo mpango unaweza kutoa. Mipango yenye kiwango lazima ilingane na namba zake kabla ya kuchapishwa.",
+    "Kiwango hukusanya mipango kwenye katalogi na kutoa tovuti, vituo vya mtandao na vifurushi vya msingi kwa mipango mipya. Kila mpango unamiliki vikomo vyake, kwa hiyo unaweza kutofautiana na kiwango.",
   "admin.tiers.new": "Kiwango kipya",
   "admin.tiers.empty": "Hakuna viwango vya uwezo bado.",
   "admin.tiers.state.active": "Kinatumika",
@@ -4758,7 +4758,7 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.tiers.activated":
     "Kiwango “{label}” kinatolewa tena kwa mipango mipya.",
   "admin.tiers.capacityNote":
-    "Kubadilisha uwezo wa kiwango hakuandiki upya mipango iliyochapishwa tayari; badilisha kila mpango ulioathirika uilingane, vinginevyo utashindwa kuhakikiwa unapochapishwa tena.",
+    "Kubadilisha uwezo wa kiwango hubadilisha msingi wa mipango mipya pekee; mipango inayotumia kiwango hicho inabaki na vikomo vyake.",
   "admin.tiers.form.titleCreate": "Kiwango kipya cha uwezo",
   "admin.tiers.form.titleEdit": "Badilisha {label}",
   "admin.tiers.form.description":

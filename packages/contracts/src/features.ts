@@ -987,9 +987,9 @@ export function validatePlanFeatures(
     }
   }
 
-  // "Same package, same capacity": a tagged tier owns its numbers, so both of its
-  // options cannot drift apart. The numbers come from the tier the admin manages,
-  // which is why this check takes the live list rather than a constant.
+  // A tier is a catalog placement and a starting point, not a capacity
+  // contract: every plan owns its limits, so the two options of a tier can sell
+  // different capacities without the catalog drifting apart.
   if (options.tierKey) {
     const tier = planTier(options.tierKey, options.tiers);
     if (!tier) {
@@ -997,19 +997,6 @@ export function validatePlanFeatures(
         key: "tierKey",
         message: `Unknown capacity tier "${options.tierKey}"`,
       });
-    } else {
-      const { sites, devices, wifi_packages_per_site } = features.limits;
-      const expected = tier.limits;
-      if (
-        sites !== expected.sites ||
-        devices !== expected.devices ||
-        wifi_packages_per_site !== expected.wifi_packages_per_site
-      ) {
-        issues.push({
-          key: "limits",
-          message: `${tier.label} capacity must match its tier: ${expected.sites ?? "unlimited"} sites, ${expected.devices ?? "unlimited"} access points, ${expected.wifi_packages_per_site ?? "unlimited"} packages per site — change the tier's capacity to adjust it`,
-        });
-      }
     }
   }
 

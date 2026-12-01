@@ -204,19 +204,25 @@ export function PlanFormModal({
   }
 
   /**
-   * Picking a tier fills its fixed capacity.
+   * Picking a tier uses its capacity as the draft's starting point.
    *
-   * The publish validator refuses a tagged plan whose limits differ from its
-   * tier, so the editor saves the admin from typing them — and from the two
-   * options of one tier drifting apart.
+   * The plan owns its limits, so a tier only seeds a new draft (or one the admin
+   * has not tuned yet); it never overwrites capacity already chosen here.
    */
   function patchTier(tierKey: string) {
+    const previous = planTier(values.tierKey, tiers) ?? null;
+    const next = planTier(tierKey, tiers);
+    const untouched =
+      previous === null ||
+      (draft.features.limits.sites === previous.limits.sites &&
+        draft.features.limits.devices === previous.limits.devices &&
+        draft.features.limits.wifi_packages_per_site ===
+          previous.limits.wifi_packages_per_site);
     patch("tierKey", tierKey);
-    const tier = planTier(tierKey, tiers);
-    if (tier) {
+    if (next && (plan === null || untouched)) {
       setDraft((prev) => ({
         ...prev,
-        features: { ...prev.features, limits: { ...tier.limits } },
+        features: { ...prev.features, limits: { ...next.limits } },
       }));
     }
   }
