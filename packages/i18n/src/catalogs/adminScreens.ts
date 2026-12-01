@@ -907,21 +907,30 @@ export const adminScreensEn = {
   "admin.plans.form.descriptionCreate":
     "Four short steps. The plan goes on sale when you finish — resellers on a trial keep the limits they started with until it ends.",
   "admin.plans.form.descriptionEdit":
-    "Four short steps. Saving fully replaces this version's terms.",
+    "Changes here replace this version's terms. Existing subscribers keep what they signed up for.",
   "admin.plans.form.step.identity": "Identity",
   "admin.plans.form.step.pricing": "Pricing",
   "admin.plans.form.step.features": "Features",
-  "admin.plans.form.step.launch": "Launch",
+  "admin.plans.form.step.launch": "Review",
   "admin.plans.form.step.of": "Step {current} of {total}",
   "admin.plans.form.step.next": "Continue",
   "admin.plans.form.step.back": "Back",
   "admin.plans.form.step.identityLead":
-    "Name the plan resellers will recognise.",
-  "admin.plans.form.step.pricingLead": "Set what they pay and how often.",
-  "admin.plans.form.step.featuresLead":
-    "Decide what the portal actually allows.",
-  "admin.plans.form.step.launchLead": "Trial, demo flag, then publish.",
+    "Name the plan and place it in the catalog.",
+  "admin.plans.form.step.pricingLead":
+    "What a reseller pays, and how long each payment covers.",
+  "admin.plans.form.step.featuresLead": "What the portal allows on this plan.",
+  "admin.plans.form.step.launchLead":
+    "Trial, catalog flags, and a last look before saving.",
   "admin.plans.form.previewTitle": "What resellers will see",
+  "admin.plans.form.previewEmpty": "Untitled plan",
+  "admin.plans.form.previewHint":
+    "This card updates as you type — it is how the plan reads in the reseller catalog.",
+  "admin.plans.form.reviewTitle": "Check the terms",
+  "admin.plans.form.reviewHint": "These are the terms this version will carry.",
+  "admin.plans.form.catalogPlacement": "Catalog placement",
+  "admin.plans.form.descriptionPlaceholder":
+    "One line resellers read at a glance.",
   "admin.plans.form.section.identity": "Identity",
   "admin.plans.form.section.pricing": "Pricing",
   "admin.plans.form.section.limits": "What resellers get",
@@ -4539,19 +4548,32 @@ export const adminScreensSw: Record<keyof typeof adminScreensEn, string> = {
   "admin.plans.form.descriptionCreate":
     "Hatua nne fupi. Mpango unaanza kuuzwa ukimaliza — wateja walio kwenye majaribio wanabaki na mipaka waliyoanza nayo hadi uishe.",
   "admin.plans.form.descriptionEdit":
-    "Hatua nne fupi. Kuhifadhi kunabadilisha kabisa masharti ya toleo hili.",
+    "Mabadiliko hapa hubadilisha masharti ya toleo hili. Wateja waliopo wanabaki na waliyojisajili nayo.",
   "admin.plans.form.step.identity": "Utambulisho",
   "admin.plans.form.step.pricing": "Bei",
   "admin.plans.form.step.features": "Vipengele",
-  "admin.plans.form.step.launch": "Chapisha",
+  "admin.plans.form.step.launch": "Kagua",
   "admin.plans.form.step.of": "Hatua {current} kati ya {total}",
   "admin.plans.form.step.next": "Endelea",
   "admin.plans.form.step.back": "Rudi",
-  "admin.plans.form.step.identityLead": "Peana jina wauzaji watakalolitambua.",
-  "admin.plans.form.step.pricingLead": "Weka bei na muda wa malipo.",
-  "admin.plans.form.step.featuresLead": "Amua portal inaruhusu nini.",
-  "admin.plans.form.step.launchLead": "Majaribio, onyesho, kisha chapisha.",
+  "admin.plans.form.step.identityLead":
+    "Peana jina la mpango na uuweke kwenye katalogi.",
+  "admin.plans.form.step.pricingLead":
+    "Bei ambayo msambazaji analipa, na muda wa kila malipo.",
+  "admin.plans.form.step.featuresLead":
+    "Kile portal inaruhusu kwenye mpango huu.",
+  "admin.plans.form.step.launchLead":
+    "Majaribio, alama za katalogi, na mtazamo wa mwisho kabla ya kuhifadhi.",
   "admin.plans.form.previewTitle": "Wauzaji wataona nini",
+  "admin.plans.form.previewEmpty": "Mpango usio na jina",
+  "admin.plans.form.previewHint":
+    "Kadi hii inabadilika unapoandika — hivi ndivyo mpango unaonekana kwenye katalogi ya wauzaji.",
+  "admin.plans.form.reviewTitle": "Kagua masharti",
+  "admin.plans.form.reviewHint":
+    "Haya ni masharti ambayo toleo hili litabeba.",
+  "admin.plans.form.catalogPlacement": "Mahali kwenye katalogi",
+  "admin.plans.form.descriptionPlaceholder":
+    "Mstari mmoja ambao wauzaji wanasoma kwa haraka.",
   "admin.plans.form.section.identity": "Utambulisho",
   "admin.plans.form.section.pricing": "Bei",
   "admin.plans.form.section.limits": "Wauzaji wanapata nini",
