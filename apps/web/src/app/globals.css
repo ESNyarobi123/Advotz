@@ -234,8 +234,17 @@ body {
   --color-advo-surface-soft: #24262b;
   --color-advo-surface-sunken: #101113;
   --color-advo-track: rgba(255, 255, 255, 0.08);
+  --color-advo-blue: #8ab9ea;
+  --color-advo-blue-hover: #a9ccf2;
   --color-advo-blue-soft: rgba(27, 94, 164, 0.28);
   --color-advo-gold-soft: rgba(251, 161, 2, 0.16);
+  --color-advo-success-soft: rgba(34, 197, 94, 0.16);
+  --color-advo-warning-soft: rgba(251, 161, 2, 0.14);
+  --color-advo-danger-soft: rgba(239, 68, 68, 0.16);
+  --color-advo-violet: #b3a5f5;
+  --color-advo-violet-soft: rgba(139, 92, 246, 0.18);
+  --color-advo-teal: #5fd3c4;
+  --color-advo-teal-soft: rgba(20, 184, 166, 0.18);
   --background: #111213;
   --surface: #1c1e22;
   --surface-foreground: #f4f6f8;

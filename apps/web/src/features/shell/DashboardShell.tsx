@@ -55,9 +55,14 @@ export function DashboardShell({ role, children }: { role: Role; children: React
   }
 
   const needsMfa = user?.role === "ADMIN" && !user.mfaPassed;
-  // Admin, Reseller and Agent share one dashboard: charcoal pages, gold actions,
-  // and the black-and-white sidebar.
-  const system = role === "ADMIN" || role === "RESELLER" || role === "AGENT";
+  // Every dashboard role shares one shell: charcoal pages, gold actions, and
+  // the black-and-white sidebar. The Advertiser keeps its own layout, but its
+  // surface tokens are the same so the product does not switch palettes by role.
+  const system =
+    role === "ADMIN" ||
+    role === "RESELLER" ||
+    role === "AGENT" ||
+    role === "ADVERTISER";
 
   // Drawers and dialogs render outside this shell, so the theme has to live on
   // the body as well or those panels stay on the light palette.
