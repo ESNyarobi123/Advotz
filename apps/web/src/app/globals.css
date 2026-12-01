@@ -219,6 +219,11 @@ body {
   --advo-track: rgba(255, 255, 255, 0.08);
   --advo-blue-soft: rgba(27, 94, 164, 0.28);
   --advo-gold-soft: rgba(251, 161, 2, 0.16);
+  --advo-success-soft: rgba(34, 197, 94, 0.16);
+  --advo-warning-soft: rgba(251, 161, 2, 0.14);
+  --advo-danger-soft: rgba(239, 68, 68, 0.16);
+  --advo-violet-soft: rgba(139, 92, 246, 0.18);
+  --advo-teal-soft: rgba(20, 184, 166, 0.18);
   /* Tailwind utilities read these, and they do not follow the tokens above. */
   --color-advo-text: #f4f6f8;
   --color-advo-muted: #a8b3c0;
@@ -247,6 +252,7 @@ body {
   --field-placeholder: #8b939e;
   --accent: var(--advo-gold);
   --accent-foreground: var(--advo-charcoal);
+  color-scheme: dark;
   background-color: #111213;
   color: #f4f6f8;
 }
@@ -345,6 +351,124 @@ body {
 .reseller-system input::placeholder,
 .reseller-system textarea::placeholder {
   color: #8b939e;
+}
+
+/*
+ * Light-only utilities, re-mapped for the charcoal dashboard.
+ *
+ * Feature pages were written on the light palette and use literal colours for
+ * inner rows, chips and modal surfaces. Left alone they become white blocks on
+ * a black page, which is the "black pool" mix this fixes. These rules are
+ * unlayered on purpose so they outrank the utility layer, and they read from
+ * the scoped tokens so one change still moves every page.
+ */
+.reseller-system .text-\[\#526174\],
+.reseller-system .text-\[\#617386\],
+.reseller-system .text-\[\#64748B\],
+.reseller-system .text-\[\#A3ADBB\] {
+  color: var(--advo-muted);
+}
+
+.reseller-system .text-\[\#18212F\] {
+  color: var(--advo-text);
+}
+
+.reseller-system .text-\[\#1B5EA4\] {
+  color: #8ab9ea;
+}
+
+.reseller-system .text-\[\#2f7d4f\],
+.reseller-system .text-\[\#2F7D4F\] {
+  color: #7bd6a3;
+}
+
+.reseller-system .text-\[\#166534\] {
+  color: #8ee0b0;
+}
+
+.reseller-system .text-\[\#b45309\],
+.reseller-system .text-\[\#8a5a00\],
+.reseller-system .text-\[\#8a5a12\],
+.reseller-system .text-\[\#8A6A1F\],
+.reseller-system .text-\[\#b15f00\] {
+  color: #f0b45a;
+}
+
+.reseller-system .text-\[\#b91c1c\],
+.reseller-system .text-\[\#b3261e\],
+.reseller-system .text-\[\#B42318\],
+.reseller-system .text-\[\#9b1c1c\] {
+  color: #ff9b9b;
+}
+
+.reseller-system .border-\[\#DFE5EC\],
+.reseller-system .border-\[\#E6EBF2\] {
+  border-color: var(--advo-border);
+}
+
+.reseller-system .border-\[\#f0c2c2\],
+.reseller-system .border-\[\#FECACA\] {
+  border-color: rgba(255, 120, 120, 0.35);
+}
+
+/* Dividers written as a light fill rather than a border. */
+.reseller-system .bg-\[\#DFE5EC\],
+.reseller-system .bg-\[\#E6EBF2\] {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Switch track that is light grey when off. */
+.reseller-system .bg-\[\#CBD5E1\] {
+  background-color: #3a3f46;
+}
+
+.reseller-system .bg-\[\#F5F7FA\],
+.reseller-system .bg-\[\#F7F9FC\],
+.reseller-system .bg-\[\#F8FAFC\],
+.reseller-system .bg-\[\#FAFBFD\],
+.reseller-system .bg-\[\#EEF2F7\],
+.reseller-system .bg-\[\#F3F8FF\],
+.reseller-system .bg-\[\#F7F8FA\],
+.reseller-system .bg-\[\#EDF1F6\] {
+  background-color: var(--advo-surface-soft);
+}
+
+.reseller-system .bg-\[\#EAF6EF\] {
+  background-color: var(--advo-success-soft);
+}
+
+.reseller-system .bg-\[\#FFF4E3\] {
+  background-color: var(--advo-warning-soft);
+}
+
+.reseller-system .bg-\[\#fdf2f2\],
+.reseller-system .bg-\[\#FDECEC\] {
+  background-color: var(--advo-danger-soft);
+}
+
+.reseller-system .from-\[\#F7F9FC\] {
+  --tw-gradient-from: var(--advo-surface);
+}
+
+.reseller-system .to-\[\#FFF8EE\] {
+  --tw-gradient-to: #2a2416;
+}
+
+/* Near-opaque white overlays become a faint lift on charcoal. */
+.reseller-system .bg-white\/70 {
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+.reseller-system .bg-white\/85 {
+  background-color: rgba(255, 255, 255, 0.09);
+}
+
+.reseller-system .bg-white\/90 {
+  background-color: rgba(255, 255, 255, 0.11);
+}
+
+.reseller-system .bg-white\/95 {
+  background-color: rgba(255, 255, 255, 0.13);
 }
 
 /*

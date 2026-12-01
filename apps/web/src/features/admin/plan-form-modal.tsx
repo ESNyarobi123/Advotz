@@ -348,8 +348,8 @@ export function PlanFormModal({
     <Modal.Root state={overlay}>
       <Modal.Backdrop>
         <Modal.Container size="lg">
-          <Modal.Dialog className="flex max-h-[92vh] w-[min(96vw,64rem)] max-w-5xl flex-col overflow-hidden !bg-white !text-[#18212F] [color-scheme:light]">
-            <Modal.Header className="relative shrink-0 border-b border-[#E6EBF2] !bg-white px-6 pt-5 pb-4">
+          <Modal.Dialog className="flex max-h-[92vh] w-[min(96vw,64rem)] max-w-5xl flex-col overflow-hidden !bg-advo-card !text-advo-text [color-scheme:dark]">
+            <Modal.Header className="relative shrink-0 border-b border-[#E6EBF2] bg-advo-card px-6 pt-5 pb-4">
               <div
                 aria-hidden
                 className="absolute inset-x-0 top-0 h-1"
@@ -363,7 +363,7 @@ export function PlanFormModal({
                   <p className="text-[11px] font-semibold text-[#526174]">
                     {t("admin.plans.title")}
                   </p>
-                  <Modal.Heading className="mt-0.5 truncate !text-xl font-black tracking-tight !text-[#18212F]">
+                  <Modal.Heading className="mt-0.5 truncate !text-xl font-black tracking-tight text-advo-text">
                     {title}
                   </Modal.Heading>
                   <p className="mt-1 text-xs leading-relaxed text-[#526174]">
@@ -407,10 +407,10 @@ export function PlanFormModal({
                         <span
                           className={`grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold ${
                             complete
-                              ? "bg-[#1B5EA4] text-white"
+                              ? "bg-advo-blue text-white"
                               : active
-                                ? "bg-[#18212F] text-white"
-                                : "bg-[#EDF1F6] text-[#8A97A8]"
+                                ? "bg-advo-gold text-[#241C12]"
+                                : "bg-advo-surface-soft text-advo-muted"
                           }`}
                         >
                           {complete ? (
@@ -437,7 +437,7 @@ export function PlanFormModal({
               </ol>
             </Modal.Header>
 
-            <Modal.Body className="min-h-0 flex-1 overflow-y-auto !bg-white px-0 py-0">
+            <Modal.Body className="min-h-0 flex-1 overflow-y-auto bg-advo-card px-0 py-0">
               {done ? (
                 <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
                   <span className="grid size-12 place-items-center rounded-full bg-[#EAF6EF] text-[#2F7D4F]">
@@ -743,7 +743,7 @@ export function PlanFormModal({
               )}
             </Modal.Body>
 
-            <Modal.Footer className="shrink-0 border-t border-[#E6EBF2] !bg-white px-6 py-3">
+            <Modal.Footer className="shrink-0 border-t border-[#E6EBF2] bg-advo-card px-6 py-3">
               {done ? (
                 <div className="flex w-full justify-end">
                   <Button onPress={close} type="button" variant="primary">

@@ -128,7 +128,7 @@ export function PlanFeatureEditor({
   // `!` wins over HeroUI `bg-field` / `text-field-foreground`, which stay dark
   // inside overlays even when the product theme is light.
   const lightSelect =
-    "border border-[#DFE5EC] !bg-white !text-[#18212F] shadow-none hover:!bg-white focus:!bg-white focus:ring-2 focus:ring-[#1B5EA4]/20";
+    "border border-[#DFE5EC] bg-advo-card text-advo-text shadow-none hover:bg-advo-card focus:bg-advo-card focus:ring-2 focus:ring-[#1B5EA4]/20";
 
   return (
     <div className="space-y-5">
@@ -702,7 +702,7 @@ function PlacementRow({
       </div>
       <AdvoSelect
         aria-label={t(`admin.plans.placement.${placementKey}`)}
-        className="w-36 shrink-0 border border-[#DFE5EC] !bg-white py-2 text-[11px] font-semibold !text-[#18212F] shadow-none hover:!bg-white focus:!bg-white focus:ring-2 focus:ring-[#1B5EA4]/20"
+        className="w-36 shrink-0 border border-[#DFE5EC] bg-advo-card py-2 text-[11px] font-semibold text-advo-text shadow-none hover:bg-advo-card focus:bg-advo-card focus:ring-2 focus:ring-[#1B5EA4]/20"
         onChange={(e) =>
           onPatch({
             features: setPlacement(features, placementKey, {
@@ -867,7 +867,7 @@ function ColorField({
         />
         <input
           aria-label={`${label} hex`}
-          className="w-full rounded-field border border-[#DFE5EC] !bg-white px-2.5 py-1.5 font-mono text-xs !text-[#18212F] outline-none focus:border-[#1B5EA4] focus:ring-2 focus:ring-[#1B5EA4]/20"
+          className="w-full rounded-field border border-[#DFE5EC] bg-advo-card px-2.5 py-1.5 font-mono text-xs text-advo-text outline-none focus:border-[#1B5EA4] focus:ring-2 focus:ring-[#1B5EA4]/20"
           onChange={(e) => {
             const next = e.target.value.trim();
             setText(next);
@@ -914,7 +914,7 @@ function LimitField({
       <div className="mt-1.5 flex items-center gap-2">
         <input
           aria-label={label}
-          className="w-20 rounded-field border border-[#DFE5EC] !bg-white px-2 py-1.5 text-sm font-semibold !text-[#18212F] outline-none focus:border-[#1B5EA4] focus:ring-2 focus:ring-[#1B5EA4]/20 disabled:opacity-40"
+          className="w-20 rounded-field border border-[#DFE5EC] bg-advo-card px-2 py-1.5 text-sm font-semibold text-advo-text outline-none focus:border-[#1B5EA4] focus:ring-2 focus:ring-[#1B5EA4]/20 disabled:opacity-40"
           disabled={unlimited}
           min={1}
           max={100000}
@@ -952,7 +952,7 @@ function FeatureSection({
   children: ReactNode;
 }) {
   return (
-    <fieldset className="rounded-2xl border border-[#DFE5EC] !bg-white p-4 !text-[#18212F]">
+    <fieldset className="rounded-2xl border border-[#DFE5EC] bg-advo-card p-4 text-advo-text">
       <legend className="flex items-center gap-1.5 bg-white px-1.5 text-[10px] font-bold tracking-wider text-[#526174] uppercase">
         <span className="text-[#1B5EA4] [&_svg]:size-3.5">{icon}</span>
         {title}

@@ -1215,14 +1215,14 @@ function PolicyFormModal({
   const stepIndex = POLICY_FORM_STEPS.indexOf(step);
   const progressPct = (stepIndex / (POLICY_FORM_STEPS.length - 1)) * 100;
   const lightSelect =
-    "border border-[#DFE5EC] !bg-white !text-[#18212F] shadow-none hover:!bg-white focus:!bg-white focus:ring-2 focus:ring-[#1B5EA4]/20";
+    "border border-[#DFE5EC] bg-advo-card text-advo-text shadow-none hover:bg-advo-card focus:bg-advo-card focus:ring-2 focus:ring-[#1B5EA4]/20";
 
   return (
     <Modal.Root state={overlay}>
       <Modal.Backdrop>
         <Modal.Container size="lg">
-          <Modal.Dialog className="max-h-[92vh] overflow-hidden !bg-white !text-[#18212F] [color-scheme:light]">
-            <Modal.Header className="relative overflow-hidden !bg-white border-b border-[#DFE5EC] pb-4">
+          <Modal.Dialog className="max-h-[92vh] overflow-hidden bg-advo-card text-advo-text [color-scheme:dark]">
+            <Modal.Header className="relative overflow-hidden bg-advo-card border-b border-[#DFE5EC] pb-4">
               <div
                 aria-hidden
                 className="absolute inset-x-0 top-0 h-1.5"
@@ -1233,7 +1233,7 @@ function PolicyFormModal({
                   <Sparkles className="size-3 text-[#FBA102]" />
                   {t("admin.commissions.form.step.of", { current: stepIndex + 1, total: POLICY_FORM_STEPS.length })}
                 </p>
-                <Modal.Heading className="!text-xl font-black tracking-tight !text-[#18212F]">{title}</Modal.Heading>
+                <Modal.Heading className="!text-xl font-black tracking-tight text-advo-text">{title}</Modal.Heading>
                 <p className="text-xs leading-relaxed text-[#526174]">
                   {policy
                     ? t("admin.commissions.form.descriptionReplace")
@@ -1241,7 +1241,7 @@ function PolicyFormModal({
                 </p>
               </div>
             </Modal.Header>
-            <Modal.Body className="overflow-y-auto !bg-white">
+            <Modal.Body className="overflow-y-auto bg-advo-card">
               {done ? (
                 <div className="space-y-4 py-2">
                   <Notice tone="success">
@@ -1577,7 +1577,7 @@ function PolicySmartField({
           {icon}
         </div>
         <input
-          className="w-full rounded-field border border-[#DFE5EC] !bg-[#F7F9FC] py-3 pr-3.5 pl-10 text-xs !text-[#18212F] outline-none transition focus:border-[#1B5EA4] focus:!bg-white focus:ring-2 focus:ring-[#1B5EA4]/20"
+          className="w-full rounded-field border border-[#DFE5EC] bg-advo-surface-soft py-3 pr-3.5 pl-10 text-xs text-advo-text outline-none transition focus:border-[#1B5EA4] focus:bg-advo-card focus:ring-2 focus:ring-[#1B5EA4]/20"
           min={min}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}

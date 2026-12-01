@@ -1166,12 +1166,12 @@ export function AdminAdsPricingScreen() {
         />
       </div>
 
-      <div className="flex gap-1 rounded-xl bg-[#EEF2F7] p-1">
+      <div className="flex gap-1 rounded-xl bg-advo-surface-sunken p-1">
         {tabs.map((entry) => (
           <button
             className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold transition ${
               tab === entry.key
-                ? "bg-white text-advo-text shadow-sm"
+                ? "bg-advo-surface-soft text-advo-text shadow-sm"
                 : "text-advo-muted hover:text-advo-text"
             }`}
             key={entry.key}
