@@ -3,7 +3,7 @@ import type {
   CapacityTierUpdateInput,
   PlanTier,
 } from "@advo/contracts";
-import { prisma, type CapacityTier } from "@advo/db";
+import { prisma, type CapacityTier, type Prisma } from "@advo/db";
 import { conflict, notFound } from "../../common/errors.js";
 import { audit } from "../../common/events.js";
 
@@ -131,6 +131,46 @@ export async function updateCapacityTier(
       where: { key },
       data: dataFromInput(input),
     });
+
+    // A tier is the capacity contract for every plan tagged with it, so a
+    // re-cap must reach those plans or the catalog would keep selling the old
+    // numbers (and the plan editor would keep refusing to save them).
+    const recapped =
+      existing.sites !== row.sites ||
+      existing.devices !== row.devices ||
+      existing.packagesPerSite !== row.packagesPerSite;
+    let plansUpdated = 0;
+    if (recapped) {
+      const plans = await tx.platformPlan.findMany({
+        where: { tierKey: key },
+        select: { id: true, features: true },
+      });
+      for (const plan of plans) {
+        // Merge into the stored JSON rather than re-parsing it: a row written
+        // by an older schema must keep every other feature it already sells.
+        const features = (plan.features ?? {}) as Prisma.JsonObject;
+        const limits = (features.limits ?? {}) as Prisma.JsonObject;
+        await tx.platformPlan.update({
+          where: { id: plan.id },
+          data: {
+            features: {
+              ...features,
+              limits: {
+                ...limits,
+                sites: row.sites,
+                devices: row.devices,
+                wifi_packages_per_site: row.packagesPerSite,
+              },
+            } as Prisma.InputJsonValue,
+            maxSites: row.sites,
+            maxDevices: row.devices,
+            maxPackages: row.packagesPerSite,
+          },
+        });
+        plansUpdated += 1;
+      }
+    }
+
     const planCount = await tx.platformPlan.count({ where: { tierKey: key } });
     await audit(tx, {
       actorUserId: adminUserId,
@@ -141,6 +181,7 @@ export async function updateCapacityTier(
         before: capacityTierOf(existing),
         after: capacityTierOf(row),
         planCount,
+        plansRecapped: plansUpdated,
       },
     });
     return {

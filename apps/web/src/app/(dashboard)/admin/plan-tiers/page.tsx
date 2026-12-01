@@ -1,5 +1,6 @@
-import { AdminPlanTiersScreen } from "@/features/admin/plan-tiers";
+import { redirect } from "next/navigation";
 
+/** Capacity tiers now live on the plans page, next to the plans they re-cap. */
 export default function Page() {
-  return <AdminPlanTiersScreen />;
+  redirect("/admin/plans#capacity-tiers");
 }

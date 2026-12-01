@@ -21,7 +21,7 @@ import {
   Trash2,
   Wifi,
 } from "lucide-react";
-import { Field, PageHero, ResourceView } from "@/features/common/components";
+import { Field, ResourceView } from "@/features/common/components";
 import { ReasonDialog } from "@/features/common/reason-dialog";
 import { api, errorMessage } from "@/lib/api";
 import { formValues, useResource } from "@/lib/hooks";
@@ -280,7 +280,18 @@ function TierFormModal({
   );
 }
 
-export function AdminPlanTiersScreen() {
+/**
+ * Capacity tiers, shown inside the plans page so one screen owns both halves of
+ * the catalog: the tiers that set limits, and the plans that sell them.
+ *
+ * A re-cap reaches every tagged plan server-side, so `onChanged` reloads the
+ * plan cards as well as this list.
+ */
+export function CapacityTiersPanel({
+  onChanged,
+}: {
+  onChanged?: () => Promise<void> | void;
+}) {
   const { t } = useI18n();
   const tiers = useResource<CapacityTierRow[]>("/admin/plan-tiers");
 
@@ -300,6 +311,7 @@ export function AdminPlanTiersScreen() {
   async function afterChange(message: string) {
     setFlash(message);
     await tiers.reload();
+    await onChanged?.();
   }
 
   async function toggleActive(row: CapacityTierRow) {
@@ -321,19 +333,27 @@ export function AdminPlanTiersScreen() {
   }
 
   return (
-    <div className="space-y-5">
-      <PageHero
-        actions={
-          <Button variant="primary" onPress={() => setFormTarget(null)}>
-            <Plus className="size-4" />
-            {t("admin.tiers.new")}
-          </Button>
-        }
-        description={t("admin.tiers.description")}
-        eyebrow={t("admin.tiers.eyebrow")}
-        icon={<Layers className="size-5" />}
-        title={t("admin.tiers.title")}
-      />
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="flex items-center gap-1.5 text-sm font-bold text-advo-text">
+            <Layers className="size-4 text-advo-muted" />
+            {t("admin.tiers.title")}
+          </h3>
+          <p className="mt-0.5 max-w-2xl text-[11px] text-advo-muted">
+            {t("admin.tiers.description")}
+          </p>
+        </div>
+        <Button
+          onPress={() => setFormTarget(null)}
+          size="sm"
+          type="button"
+          variant="primary"
+        >
+          <Plus className="size-4" />
+          {t("admin.tiers.new")}
+        </Button>
+      </div>
 
       {flash ? <Notice tone="success">{flash}</Notice> : null}
 

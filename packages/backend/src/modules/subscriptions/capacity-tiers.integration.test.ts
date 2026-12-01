@@ -168,4 +168,56 @@ describe("capacity tiers", () => {
       }),
     ).resolves.toBeTruthy();
   });
+
+  it("re-caps every plan tagged with the tier", async () => {
+    const before = await prisma.platformPlan.findFirstOrThrow({
+      where: { code: "growth-partner" },
+    });
+    // The previous test already re-capped growth to 25/60/20, and the tagged
+    // plan must have followed instead of keeping the capacity it was sold at.
+    expect(before.maxSites).toBe(25);
+    expect(before.maxDevices).toBe(60);
+    expect(before.maxPackages).toBe(20);
+
+    const updated = await updateCapacityTier(adminId, "growth", {
+      label: "Growth",
+      limits: { sites: 8, devices: 18, wifi_packages_per_site: 9 },
+      sortOrder: 1,
+      active: true,
+    });
+    expect(updated.planCount).toBe(2);
+
+    const plans = await prisma.platformPlan.findMany({
+      where: { tierKey: "growth" },
+    });
+    expect(plans).toHaveLength(2);
+    for (const plan of plans) {
+      expect(plan.maxSites).toBe(8);
+      expect(plan.maxDevices).toBe(18);
+      expect(plan.maxPackages).toBe(9);
+      expect(planFeaturesWithDefaults(plan.features).limits).toEqual({
+        sites: 8,
+        devices: 18,
+        wifi_packages_per_site: 9,
+      });
+    }
+
+    // The re-capped plan now matches its tier, so the editor can save again.
+    await expect(
+      upsertPlan(adminId, {
+        code: "growth-ent",
+        name: "Growth · Enterprise",
+        description: "Tier-test plan",
+        priceTzs: 50_000n,
+        periodDays: 30,
+        trialEligible: false,
+        lifecycle: "PUBLISHED",
+        visibility: "PUBLIC",
+        commercialPromise: "standard",
+        tierKey: "growth",
+        isDemo: true,
+        features: tierFeatures(8, 18, 9),
+      }),
+    ).resolves.toBeTruthy();
+  });
 });

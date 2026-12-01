@@ -50,6 +50,7 @@ import {
   ResourceView,
   SectionHeader,
 } from "@/features/common/components";
+import { CapacityTiersPanel } from "@/features/admin/capacity-tiers-panel";
 import { ReasonDialog } from "@/features/common/reason-dialog";
 import {
   PlanFeatureEditor,
@@ -243,15 +244,30 @@ export function AdminPlansScreen() {
     <div className="mx-auto max-w-[1500px] space-y-6 pb-4">
       <PageHero
         actions={
-          <Button
-            onPress={() => setFormTarget(null)}
-            size="sm"
-            type="button"
-            variant="primary"
-          >
-            <Plus className="size-4" />
-            {t("admin.plans.action.create")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              onPress={() =>
+                document
+                  .getElementById("capacity-tiers")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              <Gauge className="size-4" />
+              {t("admin.tiers.title")}
+            </Button>
+            <Button
+              onPress={() => setFormTarget(null)}
+              size="sm"
+              type="button"
+              variant="primary"
+            >
+              <Plus className="size-4" />
+              {t("admin.plans.action.create")}
+            </Button>
+          </div>
         }
         description={t("admin.plans.description")}
         eyebrow={t("admin.plans.eyebrow")}
@@ -423,6 +439,20 @@ export function AdminPlansScreen() {
           )
         }
       </ResourceView>
+
+      {/* The tiers that set capacity live on the same page as the plans that
+          sell them, so a re-cap and the plan cards it changes stay in view. */}
+      <Card
+        className="scroll-mt-24 p-5 shadow-advo-card ring-1 ring-advo-border/70"
+        id="capacity-tiers"
+      >
+        <CapacityTiersPanel
+          onChanged={async () => {
+            await tiers.reload();
+            await plans.reload();
+          }}
+        />
+      </Card>
 
       <PlanFormModal
         onClose={() => setFormTarget(undefined)}
