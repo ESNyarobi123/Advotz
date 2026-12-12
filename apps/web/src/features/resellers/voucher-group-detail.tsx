@@ -23,6 +23,7 @@ import {
   Sparkles,
   Ticket,
   Trash2,
+  Wifi,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -32,7 +33,8 @@ import {
   friendlyVoucherLabel,
   groupLifecycleCounts,
   lifecycleChipClass,
-  openPrintableVoucherSheet,
+  DEFAULT_VOUCHER_LOGO,
+  voucherPresentation,
   voucherLifecycle,
   VOUCHER_GROUP_STATE_LABELS,
   VOUCHER_LIFECYCLE_LABELS,
@@ -40,6 +42,7 @@ import {
   type VoucherLifecycle,
   type VoucherRow,
 } from "./voucher-shared";
+import { downloadVoucherPdf } from "./voucher-pdf";
 
 type FilterKey = "all" | VoucherLifecycle;
 
@@ -52,7 +55,7 @@ export function ResellerVoucherGroupDetailScreen({ groupId }: { groupId: string 
   const [query, setQuery] = useState("");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"print" | "rename" | "delete" | null>(null);
+  const [busy, setBusy] = useState<"download" | "rename" | "delete" | null>(null);
 
   const group = useMemo(
     () => (groups.data ?? []).find((g) => g.id === groupId) ?? null,
@@ -91,19 +94,24 @@ export function ResellerVoucherGroupDetailScreen({ groupId }: { groupId: string 
     });
   }, [vouchers.data, filter, query]);
 
-  function copyCode(code: string) {
-    void navigator.clipboard.writeText(code);
-    setCopiedCode(code);
-    setTimeout(() => setCopiedCode(null), 2000);
+  async function copyCode(code: string) {
+    setActionError(null);
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(code);
+      setTimeout(() => setCopiedCode((current) => current === code ? null : current), 2000);
+    } catch (err) {
+      setActionError(errorMessage(err));
+    }
   }
 
-  async function printSheet() {
+  async function downloadSheet() {
     if (!group) return;
     setActionError(null);
-    setBusy("print");
+    setBusy("download");
     try {
-      const rows = vouchers.data ?? (await api.get<VoucherRow[]>(`/reseller/voucher-groups/${groupId}/vouchers`));
-      openPrintableVoucherSheet(group, rows);
+      const rows = await api.get<VoucherRow[]>(`/reseller/voucher-groups/${groupId}/vouchers`);
+      await downloadVoucherPdf(group, rows);
     } catch (err) {
       setActionError(errorMessage(err));
     } finally {
@@ -177,6 +185,7 @@ export function ResellerVoucherGroupDetailScreen({ groupId }: { groupId: string 
   }
 
   if (!group) return null;
+  const details = voucherPresentation(group);
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
@@ -211,12 +220,15 @@ export function ResellerVoucherGroupDetailScreen({ groupId }: { groupId: string 
         }
         actions={
           <div className="flex items-center gap-1 rounded-2xl border border-advo-border bg-white p-1 shadow-sm">
-            <HeroIconButton
-              disabled={busy !== null}
-              icon={Download}
-              label={busy === "print" ? "Opening…" : "Download / Print PDF"}
-              onPress={() => void printSheet()}
-            />
+            <button
+              className="inline-flex h-9 items-center gap-2 rounded-xl bg-advo-blue px-3 text-xs font-bold text-white transition hover:bg-advo-blue-hover disabled:opacity-60"
+              disabled={busy !== null || vouchers.data?.length === 0}
+              onClick={() => void downloadSheet()}
+              type="button"
+            >
+              <Download aria-hidden="true" className="size-3.5" />
+              {busy === "download" ? "Preparing PDF…" : "Download PDF"}
+            </button>
             <HeroIconButton
               disabled={busy !== null}
               icon={Pencil}
@@ -305,7 +317,6 @@ export function ResellerVoucherGroupDetailScreen({ groupId }: { groupId: string 
               Codes
               <span className="ml-1.5 font-bold text-advo-muted">({visible.length})</span>
             </h2>
-            <p className="text-xs text-advo-muted">Tap a card to copy · each slip shows a barcode</p>
           </div>
 
           <div className="relative">
@@ -338,63 +349,96 @@ export function ResellerVoucherGroupDetailScreen({ groupId }: { groupId: string 
             ) : visible.length === 0 ? (
               <Card className="p-8 text-center text-xs text-advo-muted">No codes match this filter.</Card>
             ) : (
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                {visible.map((v) => {
-                  const life = voucherLifecycle(v);
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => copyCode(v.code)}
-                      className={`rounded-2xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-advo-lift focus:outline-none focus-visible:ring-2 focus-visible:ring-advo-blue ${
-                        life === "unused"
-                          ? "border-advo-border bg-white hover:border-advo-blue"
-                          : life === "in_use"
-                            ? "border-amber-200/80 bg-amber-50/30"
-                            : "border-slate-100 bg-slate-50/80"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[9px] font-bold tracking-wider text-advo-blue uppercase">
-                          Advo WiFi
-                        </span>
-                        <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${lifecycleChipClass(life)}`}>
-                          {VOUCHER_LIFECYCLE_LABELS[life]}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-center font-mono text-lg font-black tracking-[0.18em] text-advo-text tabular-nums sm:text-xl">
-                        {formatVoucherDisplay(v.code)}
-                      </p>
-                      <div className="mx-auto mt-2 w-full max-w-[140px] rounded-md bg-white px-1 py-1 ring-1 ring-advo-border/60">
-                        <VoucherBarcode code={v.code} height={28} />
-                      </div>
-                      <p className="mt-1.5 flex items-center justify-center gap-1 text-[10px] text-advo-muted">
-                        {copiedCode === v.code ? (
-                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
-                            <Check className="h-2.5 w-2.5" />
-                            Copied
-                          </span>
-                        ) : (
-                          <>
-                            <Copy className="h-2.5 w-2.5" />
-                            Tap to copy
-                          </>
-                        )}
-                      </p>
-                      {v.grant?.expiresAt ? (
-                        <p className="mt-1 text-center text-[9px] text-slate-400">
-                          exp {formatDateTime(v.grant.expiresAt)}
-                        </p>
-                      ) : null}
-                    </button>
-                  );
-                })}
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">
+                {visible.map((voucher) => (
+                  <VoucherCard
+                    key={voucher.id}
+                    voucher={voucher}
+                    details={details}
+                    copied={copiedCode === voucher.code}
+                    onCopy={() => void copyCode(voucher.code)}
+                  />
+                ))}
               </div>
             )
           }
         </ResourceView>
       </section>
     </div>
+  );
+}
+
+function VoucherCard({
+  voucher,
+  details,
+  copied,
+  onCopy,
+}: {
+  voucher: VoucherRow;
+  details: ReturnType<typeof voucherPresentation>;
+  copied: boolean;
+  onCopy: () => void;
+}) {
+  const life = voucherLifecycle(voucher);
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+  const logo = failedLogo === details.logoUrl ? DEFAULT_VOUCHER_LOGO : details.logoUrl;
+
+  return (
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-advo-border bg-white shadow-sm">
+      <div className="flex min-w-0 items-center gap-3 border-b border-advo-border bg-advo-blue/5 px-4 py-3">
+        <span className="grid h-10 w-12 shrink-0 place-items-center rounded-lg bg-white p-1 ring-1 ring-advo-blue/15">
+          <img
+            alt=""
+            className="h-full max-h-8 w-full object-contain"
+            onError={() => setFailedLogo(details.logoUrl)}
+            src={logo}
+          />
+        </span>
+        <div className="min-w-0">
+          <p className="break-words text-sm font-bold leading-tight text-advo-text">{details.brand}</p>
+          <p className="mt-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-advo-blue">
+            <Wifi aria-hidden="true" className="size-3" /> Wi-Fi voucher
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col px-4 py-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h3 className="min-w-0 break-words text-sm font-bold text-advo-text">{details.packageName}</h3>
+          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${lifecycleChipClass(life)}`}>
+            {VOUCHER_LIFECYCLE_LABELS[life]}
+          </span>
+        </div>
+        <p className="mt-1 text-xs text-advo-muted">
+          {details.duration} <span aria-hidden="true">·</span>{" "}
+          <span className="font-bold text-advo-text">{details.price}</span>
+        </p>
+        <button
+          className="mt-3 flex w-full items-center justify-between gap-1 rounded-xl border border-advo-blue/15 bg-advo-blue/5 px-3 py-2 text-advo-text transition hover:border-advo-blue focus-visible:outline-2 focus-visible:outline-advo-blue"
+          onClick={onCopy}
+          type="button"
+          aria-label={copied ? `Copied ${voucher.code}` : `Copy code ${voucher.code}`}
+          title={copied ? "Copied" : "Copy code"}
+        >
+          <span className="min-w-0 break-all font-mono text-xl font-bold tracking-widest tabular-nums">
+            {formatVoucherDisplay(voucher.code)}
+          </span>
+          {copied ? (
+            <Check aria-hidden="true" className="size-4 shrink-0 text-emerald-600" />
+          ) : (
+            <Copy aria-hidden="true" className="size-4 shrink-0 text-advo-blue" />
+          )}
+        </button>
+        <span className="sr-only" role="status">{copied ? "Code copied" : ""}</span>
+        <div className="mx-auto my-3 w-full max-w-40 rounded-md bg-white">
+          <VoucherBarcode code={voucher.code} height={24} />
+        </div>
+      </div>
+      <div className="border-t border-dashed border-advo-border px-4 py-2.5 text-xs leading-relaxed text-advo-muted">
+        {[details.devices, details.data].filter(Boolean).join(" · ")}
+        {details.speed ? <p>{details.speed}</p> : null}
+        {voucher.grant?.expiresAt ? <p>Expires {formatDateTime(voucher.grant.expiresAt)}</p> : null}
+      </div>
+    </article>
   );
 }
 

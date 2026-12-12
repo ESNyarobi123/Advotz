@@ -95,6 +95,19 @@ function modulesFromCode(code: string): Array<{ black: boolean; width: number }>
   return bits.split("").map((b) => ({ black: b === "1", width: 1.3 }));
 }
 
+export function voucherBarcodeGeometry(code: string) {
+  const modules = modulesFromCode(code);
+  // Keep a quiet zone at both edges so printed slips can be scanned after cutting.
+  const quietZone = 12;
+  const bars = [];
+  let x = quietZone;
+  for (const module of modules) {
+    if (module.black) bars.push({ x, width: module.width });
+    x += module.width;
+  }
+  return { bars, width: x + quietZone };
+}
+
 /** Renders a barcode for the voucher code. */
 export function VoucherBarcode({
   code,
@@ -105,9 +118,7 @@ export function VoucherBarcode({
   className?: string;
   height?: number;
 }) {
-  const modules = modulesFromCode(code);
-  const total = modules.reduce((sum, m) => sum + m.width, 0);
-  let x = 0;
+  const { bars, width } = voucherBarcodeGeometry(code);
 
   return (
     <svg
@@ -115,36 +126,14 @@ export function VoucherBarcode({
       className={className}
       height={height}
       role="img"
-      viewBox={`0 0 ${total} ${height}`}
+      viewBox={`0 0 ${width} ${height}`}
       width="100%"
       preserveAspectRatio="none"
     >
-      <rect fill="#fff" height={height} width={total} x={0} y={0} />
-      {modules.map((m, i) => {
-        const rect =
-          m.black ? (
-            <rect fill="#0f172a" height={height} key={i} width={m.width} x={x} y={0} />
-          ) : null;
-        x += m.width;
-        return rect;
-      })}
+      <rect fill="#fff" height={height} width={width} x={0} y={0} />
+      {bars.map((bar) => (
+        <rect fill="#0f172a" height={height} key={bar.x} width={bar.width} x={bar.x} y={0} />
+      ))}
     </svg>
   );
-}
-
-/** SVG markup for the printable PDF sheet. */
-export function voucherBarcodeSvgMarkup(code: string, height = 40): string {
-  const modules = modulesFromCode(code);
-  const total = modules.reduce((sum, m) => sum + m.width, 0);
-  let x = 0;
-  const bars = modules
-    .map((m) => {
-      const rect = m.black
-        ? `<rect x="${x.toFixed(2)}" y="0" width="${m.width}" height="${height}" fill="#0f172a"/>`
-        : "";
-      x += m.width;
-      return rect;
-    })
-    .join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="${height}" viewBox="0 0 ${total} ${height}" preserveAspectRatio="none"><rect width="${total}" height="${height}" fill="#fff"/>${bars}</svg>`;
 }

@@ -13,7 +13,7 @@ import { drainOutbox } from "./outbox/outbox.dispatcher.js";
 import { saveController } from "./network/controllers.service.js";
 import { createSite } from "./network/sites.service.js";
 import { createPackage } from "./catalog/packages.service.js";
-import { createVoucherGroup, listVouchers } from "./catalog/vouchers.service.js";
+import { createVoucherGroup, listVoucherGroups, listVouchers } from "./catalog/vouchers.service.js";
 import { listActivePlans, publishPlan, startTrial, upsertPlan } from "./subscriptions/subscriptions.service.js";
 import {
   resolveResellerEntitlements,
@@ -292,6 +292,31 @@ describe("plan feature control (section 16 acceptance cases)", () => {
     expect(bootstrap.site.theme?.primary).toBe("#12406f");
     expect(bootstrap.packageCardStyle).toBe("compact");
     expect(bootstrap.packages.every((pkg) => (pkg as { cardStyle?: string }).cardStyle === "compact")).toBe(true);
+  });
+
+  it("returns site branding and the issued package revision for existing voucher batches", async () => {
+    const fleet = await newFleet(brandControlFeatures());
+    const batch = await createVoucherGroup(fleet.resellerId, fleet.ownerUserId, {
+      name: "Counter vouchers",
+      packageId: fleet.packageId,
+      count: 1,
+    });
+    const portalTitle = "Mlimani Guest Wi-Fi";
+    await prisma.site.update({ where: { id: fleet.siteId }, data: { portalTitle } });
+
+    const [before] = await listVoucherGroups(fleet.resellerId);
+    expect(before).toMatchObject({
+      id: batch.id,
+      branding: { name: portalTitle, logoUrl: null },
+      packageRevision: { name: "1 Hour", durationSeconds: 3600, priceTzs: 2_000n, maxDevices: 2 },
+    });
+
+    const logoUrl = "https://cdn.advo.test/mlimani.png";
+    await updateSitePortalPreferences(fleet.resellerId, fleet.ownerUserId, fleet.siteId, {
+      branding: { logo_url: logoUrl },
+    });
+    const [scoped] = await listVoucherGroups(fleet.resellerId, fleet.siteId);
+    expect(scoped?.branding).toEqual({ name: portalTitle, logoUrl });
   });
 
   /* ── Criterion 7: a card style outside the allowlist is refused ────────── */

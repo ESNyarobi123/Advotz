@@ -2,6 +2,7 @@ import { prisma } from "@advo/db";
 import { decryptSecret, encryptSecret, generateVoucherCode, voucherLookupHash } from "../../common/crypto.js";
 import { conflict, forbidden, isUniqueViolation, tenantDenied } from "../../common/errors.js";
 import { audit } from "../../common/events.js";
+import { preferenceFromRow, resolvedPlanFor } from "../subscriptions/entitlements.service.js";
 import { currentEntitlements } from "../subscriptions/subscriptions.service.js";
 
 export async function listVoucherGroups(resellerId: string, siteId?: string) {
@@ -10,30 +11,52 @@ export async function listVoucherGroups(resellerId: string, siteId?: string) {
     : {};
   const groups = await prisma.voucherGroup.findMany({
     where: { resellerId, ...sitePackageFilter },
-    include: { packageRevision: true },
+    include: {
+      reseller: { select: { businessName: true } },
+      packageRevision: {
+        include: {
+          package: {
+            select: {
+              assignments: {
+                where: { ...(siteId ? { siteId } : {}), site: { archivedAt: null } },
+                select: { site: { select: { name: true, portalTitle: true, portalPreference: true } } },
+                take: 2,
+              },
+            },
+          },
+        },
+      },
+    },
     orderBy: { createdAt: "desc" },
     take: 200,
   });
-  const counts = await prisma.voucher.groupBy({
-    by: ["groupId", "state"],
-    where: { resellerId, state: { not: "DELETED" }, ...sitePackageFilter },
-    _count: true,
-  });
-  // Redeemed + grant still live = "in use"; redeemed after grant ends = "used".
-  const inUseRows = await prisma.voucher.findMany({
-    where: {
-      resellerId,
-      state: "REDEEMED",
-      grant: { state: { in: ["ACTIVE", "PENDING_ACTIVATION"] } },
-      ...sitePackageFilter,
-    },
-    select: { groupId: true },
-  });
-  const inUseByGroup = new Map<string, number>();
-  for (const row of inUseRows) {
-    inUseByGroup.set(row.groupId, (inUseByGroup.get(row.groupId) ?? 0) + 1);
-  }
-  return groups.map((g) => {
+  if (groups.length === 0) return [];
+  const voucherScope = { resellerId, groupId: { in: groups.map((group) => group.id) } };
+  const [plan, counts, inUseRows] = await Promise.all([
+    resolvedPlanFor(resellerId),
+    prisma.voucher.groupBy({
+      by: ["groupId", "state"],
+      where: { ...voucherScope, state: { not: "DELETED" } },
+      _count: true,
+    }),
+    // Redeemed + grant still live = "in use"; redeemed after grant ends = "used".
+    prisma.voucher.groupBy({
+      by: ["groupId"],
+      where: {
+        ...voucherScope,
+        state: "REDEEMED",
+        grant: { state: { in: ["ACTIVE", "PENDING_ACTIVATION"] } },
+      },
+      _count: true,
+    }),
+  ]);
+  const inUseByGroup = new Map(inUseRows.map((row) => [row.groupId, row._count]));
+  return groups.map(({ reseller, packageRevision: { package: wifiPackage, ...packageRevision }, ...g }) => {
+    const assignments = wifiPackage.assignments;
+    const site = assignments.length === 1 ? assignments[0]?.site : undefined;
+    const logoUrl = site && plan?.features.branding.logo_upload
+      ? preferenceFromRow(site.portalPreference).branding.logo_url ?? null
+      : null;
     const byState = Object.fromEntries(
       counts.filter((c) => c.groupId === g.id).map((c) => [c.state, c._count]),
     ) as Record<string, number>;
@@ -43,6 +66,11 @@ export async function listVoucherGroups(resellerId: string, siteId?: string) {
     const used = Math.max(0, redeemed - inUse) + (byState.REVOKED ?? 0) + (byState.EXPIRED ?? 0);
     return {
       ...g,
+      packageRevision,
+      branding: {
+        name: site?.portalTitle?.trim() || site?.name.trim() || reseller.businessName.trim() || "Advo WiFi",
+        logoUrl,
+      },
       counts: {
         ...byState,
         UNUSED: unused,

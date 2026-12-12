@@ -27,11 +27,12 @@ import {
 import {
   friendlyVoucherLabel,
   groupLifecycleCounts,
-  openPrintableVoucherSheet,
   VOUCHER_GROUP_STATE_LABELS,
   type VoucherGroup,
   type VoucherRow,
+  voucherPresentation,
 } from "./voucher-shared";
+import { downloadVoucherPdf } from "./voucher-pdf";
 
 type PackageOption = {
   id: string;
@@ -47,6 +48,7 @@ export function ResellerVouchersScreen() {
   const groups = useResource<VoucherGroup[]>(scoped("/reseller/voucher-groups"));
   const packages = useResource<PackageOption[]>(scoped("/reseller/packages"));
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState<string | null>(null);
   const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
 
   const create = useAction(async (form: HTMLFormElement) => {
@@ -62,11 +64,14 @@ export function ResellerVouchersScreen() {
 
   async function download(g: VoucherGroup) {
     setDownloadError(null);
+    setDownloading(g.id);
     try {
       const vouchers = await api.get<VoucherRow[]>(`/reseller/voucher-groups/${g.id}/vouchers`);
-      openPrintableVoucherSheet(g, vouchers);
+      await downloadVoucherPdf(g, vouchers);
     } catch (err) {
       setDownloadError(errorMessage(err));
+    } finally {
+      setDownloading(null);
     }
   }
 
@@ -149,7 +154,6 @@ export function ResellerVouchersScreen() {
             Voucher Batches
             <span className="ml-1.5 font-bold text-advo-muted">({totalBatches})</span>
           </h2>
-          <p className="text-xs text-slate-500">Open a batch to view codes · Download prints PDF slips</p>
         </div>
 
         <ResourceView resource={groups}>
@@ -178,6 +182,8 @@ export function ResellerVouchersScreen() {
                   <VoucherBatchRow
                     key={g.id}
                     group={g}
+                    downloading={downloading === g.id}
+                    downloadDisabled={downloading !== null}
                     onDeleteUnused={() => void deleteUnused(g)}
                     onDownload={() => void download(g)}
                     onRename={() => void rename(g)}
@@ -350,18 +356,23 @@ function GenerateBatchModal({
 /** Horizontal detail row — identity left, actions far right. View opens the batch page. */
 function VoucherBatchRow({
   group,
+  downloading,
+  downloadDisabled,
   onView,
   onDownload,
   onRename,
   onDeleteUnused,
 }: {
   group: VoucherGroup;
+  downloading: boolean;
+  downloadDisabled: boolean;
   onView: () => void;
   onDownload: () => void;
   onRename: () => void;
   onDeleteUnused: () => void;
 }) {
   const { unused, inUse, used } = groupLifecycleCounts(group);
+  const { brand } = voucherPresentation(group);
   const total = unused + inUse + used;
   const soldPct = total > 0 ? Math.round(((inUse + used) / total) * 100) : 0;
 
@@ -397,6 +408,7 @@ function VoucherBatchRow({
                 <span className="text-slate-400">·</span>
                 <span className="font-bold text-advo-text">{formatTzs(group.packageRevision.priceTzs)}</span>
               </span>
+              <span className="font-semibold">{brand}</span>
               <span className="text-slate-400">{formatDateTime(group.createdAt)}</span>
             </div>
 
@@ -424,7 +436,15 @@ function VoucherBatchRow({
 
         <div className="flex shrink-0 items-center justify-end gap-1 border-t border-advo-border/60 pt-2.5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-3">
           <RowIconButton icon={Eye} label="View batch" onPress={onView} />
-          <RowIconButton icon={Download} label="Download / Print PDF" onPress={onDownload} />
+          <button
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-advo-blue px-3 text-xs font-bold text-white transition hover:bg-advo-blue-hover disabled:opacity-60"
+            disabled={downloadDisabled}
+            onClick={onDownload}
+            type="button"
+          >
+            <Download aria-hidden="true" className="size-3.5" />
+            {downloading ? "Preparing PDF…" : "Download PDF"}
+          </button>
           <RowIconButton icon={Pencil} label="Rename" onPress={onRename} />
           <RowIconButton icon={Trash2} label="Delete unused" onPress={onDeleteUnused} tone="danger" />
         </div>

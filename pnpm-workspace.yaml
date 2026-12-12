@@ -9,6 +9,7 @@ allowBuilds:
   "@scarf/scarf": true
   "@swc/core": true
   argon2: true
+  core-js: false
   esbuild: true
   msgpackr-extract: true
   prisma: true
