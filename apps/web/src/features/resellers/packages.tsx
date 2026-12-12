@@ -67,12 +67,11 @@ export function ResellerPackagesScreen() {
   // Paused rows come back too — without them a pause would be a one-way door,
   // because the reseller could never see the package again to switch it back on.
   const packages = useResource<PackageRow[]>(scoped("/reseller/packages?includePaused=true"));
-  const sites = useResource<SiteOption[]>("/reseller/sites");
-  // Which caps each site can enforce; the form locks options the Controller would reject.
-  const options = useResource<{ sites: PackageFormSiteOptions[] }>("/reseller/package-options");
   const [editing, setEditing] = useState<PackageRow | null>(null);
   const [viewMode, setViewMode] = useState<"rows" | "table">("rows");
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const sites = useResource<SiteOption[]>(isFormOpen ? "/reseller/sites" : null);
+  const options = useResource<{ sites: PackageFormSiteOptions[] }>(isFormOpen ? "/reseller/package-options" : null);
   const [filter, setFilter] = useState<PackageFilter>("active");
 
   const save = useAction(async (draft: PackageDraft) => {
@@ -259,6 +258,7 @@ export function ResellerPackagesScreen() {
         sites={(sites.data ?? []).map((site) => ({ id: site.id, name: site.name, state: site.state }))}
         siteOptions={options.data?.sites ?? []}
         siteOptionsError={options.error?.message ?? null}
+        siteOptionsLoading={options.loading}
         sitesError={sites.error?.message ?? null}
         sitesLoading={sites.loading}
       />

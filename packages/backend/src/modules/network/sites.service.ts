@@ -105,6 +105,21 @@ export async function listSites(resellerId: string) {
   return resellerSafeSites(sites);
 }
 
+export function resellerSiteOptions(resellerId: string) {
+  return prisma.reseller.findUniqueOrThrow({
+    where: { id: resellerId },
+    select: {
+      businessName: true,
+      sites: {
+        where: { archivedAt: null },
+        select: { id: true, name: true },
+        orderBy: { createdAt: "asc" },
+        take: 200,
+      },
+    },
+  });
+}
+
 export async function getSite(resellerId: string, siteId: string) {
   const site = await prisma.site.findFirst({
     where: { id: siteId, resellerId },

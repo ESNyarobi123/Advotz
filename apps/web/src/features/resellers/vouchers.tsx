@@ -40,16 +40,17 @@ type PackageOption = {
   currentRevision: { name: string; priceTzs: string; durationSeconds?: number } | null;
 };
 
+const EMPTY_PACKAGES: PackageOption[] = [];
 const COUNT_PRESETS = [10, 20, 50, 100, 200] as const;
 
 export function ResellerVouchersScreen() {
   const router = useRouter();
   const { scoped } = useSiteScope();
   const groups = useResource<VoucherGroup[]>(scoped("/reseller/voucher-groups"));
-  const packages = useResource<PackageOption[]>(scoped("/reseller/packages"));
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
+  const packages = useResource<PackageOption[]>(isGeneratorOpen ? scoped("/reseller/packages") : null);
 
   const create = useAction(async (form: HTMLFormElement) => {
     const v = formValues(form);
@@ -131,7 +132,7 @@ export function ResellerVouchersScreen() {
       <GenerateBatchModal
         error={create.error}
         open={isGeneratorOpen}
-        packages={packages.data ?? []}
+        packages={packages.data ?? EMPTY_PACKAGES}
         packagesError={packages.error?.message ?? null}
         packagesLoading={packages.loading}
         pending={create.pending}

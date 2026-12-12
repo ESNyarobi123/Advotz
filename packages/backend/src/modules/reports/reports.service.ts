@@ -214,6 +214,23 @@ async function paidSalesDaily(
 export async function resellerOverview(resellerId: string, siteId?: string) {
   const today = startOfDarDay();
   const siteFilter = siteId ? { siteId } : {};
+  const sitesQuery = Promise.resolve(prisma.site.findMany({
+    where: { resellerId, archivedAt: null },
+    select: { id: true, name: true, state: true, slug: true },
+  }));
+  // A plan caps packages per site, so use the busiest non-archived site's count.
+  const busiestSitePackagesQuery = sitesQuery.then(async (sites) => {
+    if (sites.length === 0) return 0;
+    const rows = await prisma.packageSiteAssignment.groupBy({
+      by: ["siteId"],
+      where: {
+        siteId: { in: sites.map((site) => site.id) },
+        package: { status: "ACTIVE" },
+      },
+      _count: { _all: true },
+    });
+    return rows.reduce((max, row) => Math.max(max, row._count._all), 0);
+  });
   const [
     reseller,
     subscription,
@@ -222,7 +239,7 @@ export async function resellerOverview(resellerId: string, siteId?: string) {
     salesAll,
     salesDaily,
     sites,
-    packages,
+    sitePackages,
     attention,
     salesBySite,
     salesByPackage,
@@ -230,6 +247,10 @@ export async function resellerOverview(resellerId: string, siteId?: string) {
     totalDevices,
     totalPackages,
     lastInvoice,
+    activeGrants,
+    siteDevices,
+    pendingClaims,
+    busiestSitePackages,
   ] = await Promise.all([
     prisma.reseller.findUniqueOrThrow({
       where: { id: resellerId },
@@ -245,17 +266,12 @@ export async function resellerOverview(resellerId: string, siteId?: string) {
     paidSales({ resellerId, since: today, siteId }),
     paidSales({ resellerId, siteId }),
     paidSalesDaily(resellerId, TREND_DAYS, siteId),
-    prisma.site.findMany({
-      where: { resellerId, archivedAt: null },
-      select: { id: true, name: true, state: true, slug: true },
-    }),
-    prisma.wifiPackage.count({
-      where: {
-        resellerId,
-        status: "ACTIVE",
-        ...(siteId ? { assignments: { some: { siteId } } } : {}),
-      },
-    }),
+    sitesQuery,
+    siteId
+      ? prisma.wifiPackage.count({
+          where: { resellerId, status: "ACTIVE", assignments: { some: { siteId } } },
+        })
+      : null,
     prisma.order.count({
       where: {
         resellerId,
@@ -280,38 +296,13 @@ export async function resellerOverview(resellerId: string, siteId?: string) {
         periodEnd: true,
       },
     }),
+    prisma.accessGrant.count({
+      where: { resellerId, state: "ACTIVE", expiresAt: { gt: new Date() }, ...siteFilter },
+    }),
+    siteId ? prisma.device.count({ where: { resellerId, siteId } }) : null,
+    prisma.deviceClaim.count({ where: { resellerId, state: "SUBMITTED", ...siteFilter } }),
+    busiestSitePackagesQuery,
   ]);
-  const [activeGrants, devices, pendingClaims, busiestSitePackages] =
-    await Promise.all([
-      prisma.accessGrant.count({
-        where: {
-          resellerId,
-          state: "ACTIVE",
-          expiresAt: { gt: new Date() },
-          ...siteFilter,
-        },
-      }),
-      prisma.device.count({ where: { resellerId, ...siteFilter } }),
-      prisma.deviceClaim.count({
-        where: { resellerId, state: "SUBMITTED", ...siteFilter },
-      }),
-      // A plan caps packages *per site*, so the number to compare against is the
-      // busiest site's assignment count — not the reseller-wide total, which
-      // would report a breach the plan does not forbid. Filtering by the known
-      // site ids keeps this on the `siteId` index instead of scanning by owner.
-      prisma.packageSiteAssignment
-        .groupBy({
-          by: ["siteId"],
-          where: {
-            siteId: { in: sites.map((site) => site.id) },
-            package: { status: "ACTIVE" },
-          },
-          _count: { _all: true },
-        })
-        .then((rows) =>
-          rows.reduce((max, row) => Math.max(max, row._count._all), 0),
-        ),
-    ]);
   const scopedSite = siteId
     ? (sites.find((s) => s.id === siteId) ?? null)
     : null;
@@ -363,9 +354,9 @@ export async function resellerOverview(resellerId: string, siteId?: string) {
     paymentMix,
     activeGrants,
     sites,
-    deviceCount: devices,
+    deviceCount: siteDevices ?? totalDevices,
     pendingClaims,
-    packageCount: packages,
+    packageCount: sitePackages ?? totalPackages,
     ordersNeedingReview: attention,
     scope: {
       siteId: scopedSite?.id ?? null,

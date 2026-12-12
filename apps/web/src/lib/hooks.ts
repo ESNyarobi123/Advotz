@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, errorMessage } from "./api";
+import { readCachedResource, requestResource } from "./resource-requests";
 
 export type Resource<T> = {
   data: T | undefined;
@@ -10,35 +11,63 @@ export type Resource<T> = {
   reload: () => Promise<void>;
 };
 
-/** Reads a GET endpoint. Payment/hardware state is never cached or optimistically updated. */
+/** Shares identical in-flight GETs and briefly reuses reseller catalog reads. */
 export function useResource<T>(path: string | null): Resource<T> {
-  const [data, setData] = useState<T | undefined>(undefined);
-  const [error, setError] = useState<ApiError | Error | null>(null);
-  const [loading, setLoading] = useState(Boolean(path));
+  const [result, setResult] = useState<{
+    path: string;
+    data: T | undefined;
+    error: ApiError | Error | null;
+    loading: boolean;
+  }>();
   const current = useRef(path);
+  const sequence = useRef(0);
   current.current = path;
 
-  const reload = useCallback(async () => {
+  const load = useCallback(async (force: boolean) => {
     if (!path) return;
-    setLoading(true);
+    const request = ++sequence.current;
+    const update = () => current.current === path && sequence.current === request;
+    const cached = force ? undefined : readCachedResource<T>(path);
+    if (cached !== undefined) {
+      setResult({ path, data: cached, error: null, loading: false });
+      return;
+    }
+
+    setResult((previous) => ({
+      path,
+      data: previous?.path === path ? previous.data : undefined,
+      error: null,
+      loading: true,
+    }));
     try {
-      const result = await api.get<T>(path);
-      if (current.current === path) {
-        setData(result);
-        setError(null);
-      }
+      const data = await requestResource(path, () => api.get<T>(path), force);
+      if (update()) setResult({ path, data, error: null, loading: false });
     } catch (err) {
-      if (current.current === path) setError(err as Error);
-    } finally {
-      if (current.current === path) setLoading(false);
+      if (!update()) return;
+      const denied = err instanceof ApiError && (err.status === 401 || err.status === 403);
+      setResult((previous) => ({
+        path,
+        data: !denied && previous?.path === path ? previous.data : undefined,
+        error: err as Error,
+        loading: false,
+      }));
     }
   }, [path]);
 
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    void load(false);
+    return () => { sequence.current += 1; };
+  }, [load]);
 
-  return { data, error, loading, reload };
+  const reload = useCallback(() => load(true), [load]);
+  const active = path === result?.path ? result : undefined;
+  const data = active ? active.data : readCachedResource<T>(path);
+  return {
+    data,
+    error: active?.error ?? null,
+    loading: active?.loading ?? (Boolean(path) && data === undefined),
+    reload,
+  };
 }
 
 /** Runs a mutation while blocking duplicate submissions and exposing a readable error. */

@@ -49,7 +49,8 @@ type FilterKey = "all" | VoucherLifecycle;
 export function ResellerVoucherGroupDetailScreen({ groupId }: { groupId: string }) {
   const router = useRouter();
   const { scoped } = useSiteScope();
-  const groups = useResource<VoucherGroup[]>(scoped("/reseller/voucher-groups"));
+  const groupsPath = scoped("/reseller/voucher-groups");
+  const groups = useResource<VoucherGroup[]>(groupsPath);
   const vouchers = useResource<VoucherRow[]>(`/reseller/voucher-groups/${groupId}/vouchers`);
   const [filter, setFilter] = useState<FilterKey>("all");
   const [query, setQuery] = useState("");
@@ -150,7 +151,7 @@ export function ResellerVoucherGroupDetailScreen({ groupId }: { groupId: string 
     }
   }
 
-  if (groups.loading && !group) {
+  if (!groupsPath || (groups.loading && !group)) {
     return (
       <div className="mx-auto max-w-7xl space-y-4">
         <div className="h-28 animate-pulse rounded-card bg-slate-100" />

@@ -141,7 +141,7 @@ function RecentResults({
   filter,
   search,
 }: {
-  path: string;
+  path: string | null;
   refresh: number;
   filter: Filter;
   search: string;

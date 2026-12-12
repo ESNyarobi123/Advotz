@@ -3,13 +3,14 @@
 import { useRouter, usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { SessionUser } from "@advo/contracts";
-import { Button, Card, Input, Label, Skeleton } from "@heroui/react";
+import { Button, Card, Input, Label } from "@heroui/react";
 import { Notice } from "@advo/ui";
 import { LogOut, UserRound } from "lucide-react";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import appPackage from "../../../package.json";
 import { FloatingSidebar } from "./FloatingSidebar";
+import { DashboardLoading } from "./DashboardLoading";
 import { HOME, type Role } from "./navigation";
 
 /** Real build version — the sidebar used to show a hard-coded "v2.4". */
@@ -79,11 +80,7 @@ export function DashboardShell({ role, children }: { role: Role; children: React
         {failure ? (
           <Notice tone="danger">{t("shell.sessionFailed", { reason: failure })}</Notice>
         ) : !user ? (
-          <div className="space-y-2" aria-busy="true">
-            <Skeleton className="h-4 w-11/12" />
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-4 w-1/2" />
-          </div>
+          <DashboardLoading />
         ) : needsMfa ? (
           <MfaGate user={user} onDone={() => void loadMe()} />
         ) : (

@@ -91,6 +91,7 @@ import {
   renameDevice as renameResellerDevice,
   requestReprovision,
   requireOwnedSite,
+  resellerSiteOptions,
   retryDeviceAdopt,
   submitDeviceClaim,
   updateSite,
@@ -323,6 +324,11 @@ export class ResellerController {
   }
 
   // ── Sites & devices ──
+  @Get("site-options")
+  siteOptions(@CurrentUser() a: RequestActor) {
+    return resellerSiteOptions(requireResellerId(a));
+  }
+
   @Get("sites")
   sites(@CurrentUser() a: RequestActor) {
     return listSites(requireResellerId(a));

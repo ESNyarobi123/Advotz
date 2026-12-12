@@ -21,8 +21,6 @@ const URL_PARAM = "site";
 export type ScopedSite = {
   id: string;
   name: string;
-  state: string;
-  slug: string;
 };
 
 type SiteScopeValue = {
@@ -30,9 +28,11 @@ type SiteScopeValue = {
   site: ScopedSite | null;
   sites: ScopedSite[];
   setSiteId: (next: string | null) => void;
+  businessName: string;
+  reloadSites: () => Promise<void>;
   loading: boolean;
-  /** Appends `?siteId=` for API calls when a site is selected. */
-  scoped: (path: string) => string;
+  /** Waits for the saved scope, then appends the selected site to the API path. */
+  scoped: (path: string) => string | null;
   /** True on Wallet / Subscription / Support — money and tickets are reseller-wide. */
   isResellerWideRoute: boolean;
 };
@@ -89,8 +89,9 @@ function isResellerWide(pathname: string): boolean {
 
 export function ResellerSiteScopeProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const sitesResource = useResource<ScopedSite[]>("/reseller/sites");
-  const sites = sitesResource.data ?? [];
+  const { data: options, loading: sitesLoading, reload: reloadSites } =
+    useResource<{ businessName: string; sites: ScopedSite[] }>("/reseller/site-options");
+  const sites = options?.sites ?? [];
   const [siteId, setSiteIdState] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -104,13 +105,13 @@ export function ResellerSiteScopeProvider({ children }: { children: ReactNode })
 
   // Drop a stale id once the site list arrives (archived / deleted / foreign).
   useEffect(() => {
-    if (!hydrated || sitesResource.loading || !sitesResource.data) return;
+    if (!hydrated || sitesLoading || !options) return;
     if (siteId && !sites.some((s) => s.id === siteId)) {
       setSiteIdState(null);
       writeUrlSite(null);
       writeStoredSite(null);
     }
-  }, [hydrated, siteId, sites, sitesResource.data, sitesResource.loading]);
+  }, [hydrated, siteId, sites, options, sitesLoading]);
 
   const setSiteId = useCallback((next: string | null) => {
     setSiteIdState(next);
@@ -129,7 +130,7 @@ export function ResellerSiteScopeProvider({ children }: { children: ReactNode })
     [siteId, sites],
   );
 
-  const scoped = useCallback((path: string) => appendSiteId(path, siteId), [siteId]);
+  const scoped = useCallback((path: string) => hydrated ? appendSiteId(path, siteId) : null, [hydrated, siteId]);
 
   const value = useMemo<SiteScopeValue>(
     () => ({
@@ -137,11 +138,13 @@ export function ResellerSiteScopeProvider({ children }: { children: ReactNode })
       site,
       sites,
       setSiteId,
-      loading: !hydrated || sitesResource.loading,
+      loading: !hydrated || sitesLoading,
+      businessName: options?.businessName ?? "",
+      reloadSites,
       scoped,
       isResellerWideRoute: isResellerWide(pathname),
     }),
-    [siteId, site, sites, setSiteId, hydrated, sitesResource.loading, scoped, pathname],
+    [siteId, site, sites, setSiteId, hydrated, sitesLoading, options, reloadSites, scoped, pathname],
   );
 
   const showStickyBar = pathname !== "/reseller" && pathname.startsWith("/reseller");

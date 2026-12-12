@@ -84,11 +84,12 @@ function needsAttention(site: SiteRow): boolean {
 
 export function ResellerSitesScreen() {
   const { t } = useI18n();
-  const { siteId: scopedSiteId } = useSiteScope();
+  const { siteId: scopedSiteId, businessName, reloadSites: reloadSiteOptions } = useSiteScope();
   const sites = useResource<SiteRow[]>("/reseller/sites");
-  // The reseller's registered business name is the default name for a new site.
-  const overview = useResource<{ reseller: { businessName: string } }>("/reseller/overview");
-  const businessName = overview.data?.reseller.businessName ?? "";
+
+  async function reloadSites() {
+    await Promise.all([sites.reload(), reloadSiteOptions()]);
+  }
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingSite, setEditingSite] = useState<SiteRow | null>(null);
@@ -101,7 +102,7 @@ export function ResellerSitesScreen() {
     await api.post("/reseller/sites", formValues(form));
     form.reset();
     setShowCreateForm(false);
-  }, sites.reload);
+  }, reloadSites);
 
   /**
    * Closing the dialog also drops the last error, so a failed attempt is not
@@ -302,7 +303,7 @@ export function ResellerSitesScreen() {
                     onCopy={() => copyToClipboard(`${PORTAL_URL}/${site.slug}`, site.id)}
                     onDelete={() => setDeletingSite(site)}
                     onEdit={() => setEditingSite(site)}
-                    onReload={sites.reload}
+                    onReload={reloadSites}
                     selected={scopedSiteId === site.id}
                     site={site}
                     t={t}
@@ -318,7 +319,7 @@ export function ResellerSitesScreen() {
       {editingSite ? (
         <EditSiteModal
           onClose={() => setEditingSite(null)}
-          onSaved={sites.reload}
+          onSaved={reloadSites}
           site={editingSite}
           t={t}
         />
@@ -328,7 +329,7 @@ export function ResellerSitesScreen() {
       {deletingSite ? (
         <DeleteSiteModal
           onClose={() => setDeletingSite(null)}
-          onDeleted={sites.reload}
+          onDeleted={reloadSites}
           site={deletingSite}
           t={t}
         />

@@ -49,8 +49,6 @@ type DeviceRow = {
   wifi?: DeviceWifi[];
 };
 
-type SiteOption = { id: string; name: string };
-
 /** A device is active when the Controller currently reports it as connected. */
 const ONLINE_STATUSES = new Set(["ACTIVE", "ONLINE", "CONNECTED"]);
 
@@ -96,9 +94,8 @@ function deviceStatusLabel(t: I18n["t"], status: string | null): string {
 
 export function ResellerDevicesScreen() {
   const { t } = useI18n();
-  const { scoped } = useSiteScope();
+  const { scoped, sites: siteList, loading: sitesLoading } = useSiteScope();
   const devices = useResource<DeviceRow[]>(scoped("/reseller/devices"));
-  const sites = useResource<SiteOption[]>("/reseller/sites");
 
   const [showForm, setShowForm] = useState(false);
   const [query, setQuery] = useState("");
@@ -130,7 +127,6 @@ export function ResellerDevicesScreen() {
   }
 
   const deviceList = devices.data ?? [];
-  const siteList = sites.data ?? [];
 
   const onlineCount = deviceList.filter(isOnline).length;
   const offlineCount = deviceList.length - onlineCount;
@@ -318,7 +314,9 @@ export function ResellerDevicesScreen() {
                 >
                   <p className="text-xs text-advo-muted">{t("reseller.devices.form.subtitle")}</p>
                   {addDevice.error ? <Notice tone="danger">{addDevice.error}</Notice> : null}
-                  {siteList.length === 0 ? (
+                  {sitesLoading ? (
+                    <p role="status" className="text-sm text-advo-muted">{t("common.loading")}</p>
+                  ) : siteList.length === 0 ? (
                     <Notice tone="warning">{t("reseller.devices.form.siteEmpty")}</Notice>
                   ) : null}
 
@@ -406,7 +404,7 @@ export function ResellerDevicesScreen() {
                     <Button onPress={() => setShowForm(false)} type="button" variant="outline">
                       {t("reseller.devices.form.cancel")}
                     </Button>
-                    <Button isDisabled={addDevice.pending || siteList.length === 0} type="submit" variant="primary">
+                    <Button isDisabled={addDevice.pending || sitesLoading || siteList.length === 0} type="submit" variant="primary">
                       <Plus className="size-3.5" />
                       {addDevice.pending ? t("reseller.devices.form.pending") : t("reseller.devices.form.submit")}
                     </Button>

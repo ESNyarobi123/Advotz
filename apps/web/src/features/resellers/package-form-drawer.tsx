@@ -248,6 +248,7 @@ export function PackageFormDrawer({
   sites,
   siteOptions,
   siteOptionsError,
+  siteOptionsLoading,
   sitesError,
   sitesLoading,
   pending,
@@ -264,6 +265,7 @@ export function PackageFormDrawer({
   /** Per-site enforcement, from `GET /reseller/package-options`. */
   siteOptions: PackageFormSiteOptions[];
   siteOptionsError: string | null;
+  siteOptionsLoading: boolean;
   sitesError: string | null;
   sitesLoading: boolean;
   pending: boolean;
@@ -633,7 +635,7 @@ export function PackageFormDrawer({
                   <p className="mt-3 text-xs font-semibold text-[var(--advo-danger)]" role="alert">
                     {t("reseller.packages.form.capability.optionsLoadError", { reason: siteOptionsError })}
                   </p>
-                ) : sitesLoading && sites.length === 0 ? (
+                ) : siteOptionsLoading || (sitesLoading && sites.length === 0) ? (
                   <p className="mt-3 text-xs text-advo-muted">{t("reseller.packages.form.sitesLoading")}</p>
                 ) : null}
               </Section>
@@ -674,7 +676,7 @@ export function PackageFormDrawer({
                 </Button>
                 <Button
                   className="flex-1"
-                  isDisabled={pending || blocker !== null}
+                  isDisabled={pending || siteOptionsLoading || sitesLoading || blocker !== null}
                   onPress={() => onSubmit(draft)}
                   type="button"
                   variant="primary"

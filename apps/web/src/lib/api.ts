@@ -1,8 +1,19 @@
 import { ApiError, createApiClient } from "@advo/api-client";
+import { clearResourceRequests } from "./resource-requests";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
-export const api = createApiClient({ baseUrl: API_URL });
+export const api = createApiClient({
+  baseUrl: API_URL,
+  async fetchImpl(input, init) {
+    const response = await fetch(input, init);
+    const method = init?.method?.toUpperCase() ?? "GET";
+    if (response.status === 401 || (response.ok && method !== "GET" && method !== "HEAD")) {
+      clearResourceRequests();
+    }
+    return response;
+  },
+});
 
 export { ApiError };
 

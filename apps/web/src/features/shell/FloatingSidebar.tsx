@@ -426,7 +426,7 @@ function RailLink({ entry, active, onNavigate }: { entry: NavItem; active: boole
           // Re-typed on purpose: see the note above.
           const trigger = triggerProps as unknown as AnchorHTMLAttributes<HTMLAnchorElement>;
           return (
-            <a
+            <Link
               {...trigger}
               ref={ref as Ref<HTMLAnchorElement>}
               aria-current={active ? "page" : undefined}
@@ -441,7 +441,7 @@ function RailLink({ entry, active, onNavigate }: { entry: NavItem; active: boole
               tabIndex={undefined}
             >
               <Icon className="h-4 w-4" />
-            </a>
+            </Link>
           );
         }}
       />

@@ -49,7 +49,6 @@ import {
 import {
   SiteScopeSwitcher,
   useSiteScope,
-  type ScopedSite,
 } from "@/features/resellers/site-scope";
 import { ResellerUsageCard } from "@/features/resellers/usage-card";
 import { useSessionUser } from "@/features/shell/DashboardShell";
@@ -60,6 +59,8 @@ import { RecentTransactions } from "./overview-transactions";
 /* ─────────────────────────────────────────────────────────────────────────
  * Types — the shape `/reseller/overview` returns
  * ───────────────────────────────────────────────────────────────────────── */
+
+type OverviewSite = { id: string; name: string; state: string; slug: string };
 
 type Sales = { count: number; amountTzs: string };
 
@@ -110,7 +111,7 @@ type ResellerOverview = {
   salesByPackage: Array<Sales & { id: string | null; package: string }>;
   paymentMix: Array<Sales & { state: string }>;
   activeGrants: number;
-  sites: ScopedSite[];
+  sites: OverviewSite[];
   deviceCount: number;
   pendingClaims: number;
   packageCount: number;
@@ -185,7 +186,7 @@ export function ResellerOverviewScreen() {
   );
 }
 
-function ScopedOverview({ path }: { path: string }) {
+function ScopedOverview({ path }: { path: string | null }) {
   const { t } = useI18n();
   const overview = useResource<ResellerOverview>(path);
   const [refresh, setRefresh] = useState(0);
@@ -537,7 +538,7 @@ type Alert = {
 function buildAlerts(
   o: ResellerOverview,
   t: I18n["t"],
-  sites: ScopedSite[],
+  sites: OverviewSite[],
 ): Alert[] {
   const alerts: Alert[] = [];
   const sub = o.subscription;
@@ -1262,7 +1263,7 @@ function NetworkSites({
   pendingClaims,
   className = "",
 }: {
-  sites: ScopedSite[];
+  sites: OverviewSite[];
   devices: number;
   packages: number;
   pendingClaims: number;

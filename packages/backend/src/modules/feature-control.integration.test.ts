@@ -11,7 +11,8 @@ import { resetTestDatabase } from "../test/db.js";
 import { AuthService } from "./auth/auth.service.js";
 import { drainOutbox } from "./outbox/outbox.dispatcher.js";
 import { saveController } from "./network/controllers.service.js";
-import { createSite } from "./network/sites.service.js";
+import { createSite, resellerSiteOptions } from "./network/sites.service.js";
+import { resellerOverview } from "./reports/reports.service.js";
 import { createPackage } from "./catalog/packages.service.js";
 import { createVoucherGroup, listVoucherGroups, listVouchers } from "./catalog/vouchers.service.js";
 import { listActivePlans, publishPlan, startTrial, upsertPlan } from "./subscriptions/subscriptions.service.js";
@@ -317,6 +318,26 @@ describe("plan feature control (section 16 acceptance cases)", () => {
     });
     const [scoped] = await listVoucherGroups(fleet.resellerId, fleet.siteId);
     expect(scoped?.branding).toEqual({ name: portalTitle, logoUrl });
+  });
+
+  it("serves lightweight site choices and preserves overview totals for all sites and a selected site", async () => {
+    const fleet = await newFleet(brandControlFeatures());
+    const options = await resellerSiteOptions(fleet.resellerId);
+    expect(options.businessName).toMatch(/^Tenant /);
+    expect(options.sites).toEqual([{ id: fleet.siteId, name: expect.stringMatching(/^Site /) }]);
+
+    const [all, scoped] = await Promise.all([
+      resellerOverview(fleet.resellerId),
+      resellerOverview(fleet.resellerId, fleet.siteId),
+    ]);
+    expect(all.totals).toEqual({ sites: 1, devices: 0, packages: 1 });
+    expect(scoped.totals).toEqual(all.totals);
+    expect(scoped.scope.siteId).toBe(fleet.siteId);
+    expect(scoped.packageCount).toBe(1);
+    expect(scoped.subscription.usage.packagesPerSite).toBe(1);
+
+    await prisma.site.update({ where: { id: fleet.siteId }, data: { archivedAt: new Date() } });
+    expect((await resellerSiteOptions(fleet.resellerId)).sites).toEqual([]);
   });
 
   /* ── Criterion 7: a card style outside the allowlist is refused ────────── */
