@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { bandFromOmada, bandToOmada, FakeOmadaAdapter } from "./index.js";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { bandFromOmada, bandToOmada, ControllerTransport, FakeOmadaAdapter, LiveOmadaAdapter, loadOpenApiContract } from "./index.js";
 
 describe("Omada WiFi band", () => {
   it("maps 2.4, 5 and both onto the OpenAPI bitmask", () => {
@@ -10,6 +11,63 @@ describe("Omada WiFi band", () => {
     expect(bandFromOmada(2)).toBe("5");
     expect(bandFromOmada(3)).toBe("both");
     expect(bandFromOmada(7)).toBe("both");
+  });
+});
+
+describe("controller SSID changes", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function controllerWithSsid(securityKey: string) {
+    const contract = loadOpenApiContract(fileURLToPath(new URL("../contracts/omada-v6.3.json", import.meta.url)));
+    const detail = {
+      id: "network-1", name: "Guest", security: 3, band: 7, broadcast: true,
+      vlanEnable: true, vlanId: 42, guestNetEnable: true, mloEnable: false, pmfMode: 2, enable11r: true,
+      pskSetting: { securityKey, versionPsk: 3, encryptionPsk: 1, gikRekeyPskEnable: false },
+      ssidRateLimit: { id: "read-only-detail" },
+    };
+    const request = vi.spyOn(ControllerTransport.prototype, "request").mockImplementation(async (method) => ({
+      status: 200,
+      headers: {},
+      body: {
+        errorCode: 0,
+        result: method === "POST" ? { accessToken: "test-token", expiresIn: 7200 }
+          : method === "GET" ? detail : undefined,
+      },
+    }));
+    const adapter = new LiveOmadaAdapter({
+      baseUrl: "https://controller.test", omadacId: "controller", version: "6.3.0.45",
+      openApi: { clientId: "test", clientSecret: "test-secret", contract }, verifiedCapabilities: {},
+    });
+    return { adapter, request };
+  }
+
+  const locator = { remoteSiteId: "site-1", ssidId: "network-1" };
+  const path = "/openapi/v1/controller/sites/site-1/wireless-network/ssids/network-1";
+
+  it("keeps the existing security, VLAN and 6 GHz band during a basic edit", async () => {
+    const { adapter, request } = controllerWithSsid("existing-test-password");
+    const wifi = await adapter.updateWifi({ ...locator, name: "Guest House", band: "both", hidden: true });
+    expect(wifi).toEqual({ id: "network-1", name: "Guest House", band: "both", hidden: true, secured: true });
+    expect(request).toHaveBeenCalledWith("GET", path, expect.anything());
+    const body = request.mock.calls.find(([method]) => method === "PATCH")?.[2]?.body;
+    expect(body).toMatchObject({
+      name: "Guest House", security: 3, band: 7, broadcast: false, vlanEnable: true, vlanId: 42,
+      pskSetting: { securityKey: "existing-test-password" },
+    });
+    expect(body).not.toHaveProperty("ssidRateLimit");
+  });
+
+  it("avoids writing a masked password and targets only the selected site and SSID on delete", async () => {
+    const { adapter, request } = controllerWithSsid("********");
+    await expect(adapter.updateWifi({ ...locator, name: "Guest House", band: "both", hidden: false })).rejects.toThrow(/hides this WiFi password/);
+    expect(request.mock.calls.some(([method]) => method === "PATCH")).toBe(false);
+
+    await adapter.updateWifi({ ...locator, name: "Guest House", band: "5", hidden: false, password: "new-test-password" });
+    expect(request).toHaveBeenCalledWith("PATCH", `${path}/basic-config`, expect.objectContaining({
+      body: expect.objectContaining({ band: 6, pskSetting: expect.objectContaining({ securityKey: "new-test-password" }) }),
+    }));
+    await adapter.deleteWifi(locator);
+    expect(request).toHaveBeenCalledWith("DELETE", path, expect.anything());
   });
 });
 

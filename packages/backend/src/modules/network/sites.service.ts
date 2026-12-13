@@ -10,6 +10,7 @@ import {
   normalizeMac,
   type RemoteDevice,
   type RemoteWifi,
+  type CreateWifiInput,
 } from "@advo/omada";
 import { decryptSecret } from "../../common/crypto.js";
 import { badRequest, conflict, forbidden, notFound, tenantDenied } from "../../common/errors.js";
@@ -957,7 +958,7 @@ export async function removeDevice(resellerId: string, actorUserId: string, devi
 export async function createDeviceWifi(
   resellerId: string,
   deviceId: string,
-  input: { name: string; password?: string; hidden: boolean; band: "2.4" | "5" | "both" },
+  input: Omit<CreateWifiInput, "remoteSiteId">,
 ) {
   const { remoteSiteId, controllerId } = await ownedDevice(resellerId, deviceId);
   const { adapter } = await getControllerAdapter(controllerId);
@@ -971,6 +972,42 @@ export async function createDeviceWifi(
     });
   } catch (err) {
     failController(err, "The controller could not create this WiFi network.");
+  }
+}
+
+async function ownedDeviceWifi(resellerId: string, deviceId: string, ssidId: string) {
+  const { remoteSiteId, controllerId } = await ownedDevice(resellerId, deviceId);
+  const { adapter } = await getControllerAdapter(controllerId);
+  const networks = await adapter.listSsids({ remoteSiteId }).catch((err: unknown) =>
+    failController(err, "The controller could not load WiFi networks for this site."),
+  );
+  if (!networks.some((network) => network.id === ssidId && network.manageable !== false)) {
+    notFound("This WiFi network was not found on the device's site.");
+  }
+  return { adapter, input: { remoteSiteId, ssidId } };
+}
+
+export async function updateDeviceWifi(
+  resellerId: string,
+  deviceId: string,
+  ssidId: string,
+  changes: Omit<CreateWifiInput, "remoteSiteId">,
+) {
+  const { adapter, input } = await ownedDeviceWifi(resellerId, deviceId, ssidId);
+  try {
+    return await adapter.updateWifi({ ...input, ...changes });
+  } catch (err) {
+    failController(err, "The controller could not update this WiFi network.");
+  }
+}
+
+export async function deleteDeviceWifi(resellerId: string, deviceId: string, ssidId: string) {
+  const { adapter, input } = await ownedDeviceWifi(resellerId, deviceId, ssidId);
+  try {
+    await adapter.deleteWifi(input);
+    return { ok: true };
+  } catch (err) {
+    failController(err, "The controller could not delete this WiFi network.");
   }
 }
 

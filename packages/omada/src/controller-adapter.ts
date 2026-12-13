@@ -40,6 +40,8 @@ export type RemoteWifi = {
   /** True when the controller is not broadcasting the network name. */
   hidden: boolean;
   secured: boolean;
+  /** False when only a display name was returned and there is no stable controller ID. */
+  manageable?: boolean;
 };
 
 export type CreateWifiInput = {
@@ -49,6 +51,9 @@ export type CreateWifiInput = {
   hidden: boolean;
   band: WifiBand;
 };
+
+export type WifiLocator = RemoteSiteLocator & { ssidId: string };
+export type UpdateWifiInput = CreateWifiInput & WifiLocator;
 
 export type RenameDeviceInput = {
   remoteSiteId: string;
@@ -184,6 +189,8 @@ export interface OmadaControllerAdapter {
   forgetDevice(input: ForgetDeviceInput): Promise<RemoteOperationResult>;
   listSsids(input: RemoteSiteLocator): Promise<RemoteWifi[]>;
   createWifi(input: CreateWifiInput): Promise<RemoteWifi>;
+  updateWifi(input: UpdateWifiInput): Promise<RemoteWifi>;
+  deleteWifi(input: WifiLocator): Promise<void>;
   listClients(input: RemoteSiteLocator): Promise<RemoteClient[]>;
   provisionSsid(input: DesiredSsidInput): Promise<RemoteOperationResult>;
   configureExternalPortal(input: DesiredPortalInput): Promise<RemoteOperationResult>;

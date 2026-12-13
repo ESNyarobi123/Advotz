@@ -82,6 +82,7 @@ import {
 import {
   archiveSite,
   createDeviceWifi,
+  deleteDeviceWifi,
   createSite,
   getSite,
   listDeviceClaims,
@@ -95,6 +96,7 @@ import {
   retryDeviceAdopt,
   submitDeviceClaim,
   updateSite,
+  updateDeviceWifi,
 } from "../network/sites.service.js";
 import { kickOutbox } from "../outbox/outbox.dispatcher.js";
 import {
@@ -146,6 +148,7 @@ const invoiceQuerySchema = z.object({
 });
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(300) });
 const codeSchema = z.object({ code: z.string().regex(/^\d{6}$/) });
+const ssidIdSchema = z.string().min(1).max(128).regex(/^[\w-]+$/);
 
 function beneficiary(actor: RequestActor): Beneficiary {
   return { type: "RESELLER", id: requireResellerId(actor), userId: actor.id };
@@ -430,6 +433,21 @@ export class ResellerController {
       id(deviceId),
       parse(deviceWifiSchema, body),
     );
+  }
+
+  @Patch("devices/:id/wifi/:ssidId")
+  editWifi(
+    @CurrentUser() a: RequestActor,
+    @Param("id") deviceId: string,
+    @Param("ssidId") ssidId: string,
+    @Body() body: unknown,
+  ) {
+    return updateDeviceWifi(requireResellerId(a), id(deviceId), parse(ssidIdSchema, ssidId), parse(deviceWifiSchema, body));
+  }
+
+  @Delete("devices/:id/wifi/:ssidId")
+  removeWifi(@CurrentUser() a: RequestActor, @Param("id") deviceId: string, @Param("ssidId") ssidId: string) {
+    return deleteDeviceWifi(requireResellerId(a), id(deviceId), parse(ssidIdSchema, ssidId));
   }
 
   @Get("device-claims")

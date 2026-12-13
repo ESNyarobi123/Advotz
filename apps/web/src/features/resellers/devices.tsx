@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Button, Card, Modal, useOverlayState } from "@heroui/react";
+import { Button, Card, Dropdown, Modal, useOverlayState } from "@heroui/react";
 import { formatDateTime } from "@advo/api-client";
 import { Notice, StatusChip, statusTone } from "@advo/ui";
 import { PageHero, ResourceView } from "@/features/common/components";
@@ -11,6 +11,7 @@ import { useI18n, type I18n } from "@/lib/i18n";
 import { formValues, useAction, useResource } from "@/lib/hooks";
 import {
   Check,
+  ChevronDown,
   Copy,
   Cpu,
   Lock,
@@ -33,6 +34,7 @@ type DeviceWifi = {
   band: "2.4" | "5" | "both";
   hidden: boolean;
   secured: boolean;
+  manageable?: boolean;
 };
 
 type DeviceRow = {
@@ -463,7 +465,8 @@ function DeviceStatCard({
   );
 }
 
-type DeviceDialog = "rename" | "retry" | "remove" | "wifi";
+type DeviceDialog = "rename" | "retry" | "remove";
+type WifiDialog = { mode: "create" } | { mode: "edit" | "delete"; network: DeviceWifi };
 
 /** Horizontal detail row — identity + facts on the left, actions pinned far right. */
 function DeviceCard({
@@ -482,8 +485,7 @@ function DeviceCard({
   const online = isOnline(device);
   const status = (device.observedStatus ?? "UNKNOWN").toUpperCase();
   const [dialog, setDialog] = useState<DeviceDialog | null>(null);
-  const [hidden, setHidden] = useState(false);
-  const [band, setBand] = useState<DeviceWifi["band"]>("both");
+  const [wifiDialog, setWifiDialog] = useState<WifiDialog | null>(null);
   const overlay = useOverlayState({
     isOpen: dialog !== null,
     onOpenChange: (next) => {
@@ -504,20 +506,8 @@ function DeviceCard({
     await api.del(`/reseller/devices/${device.id}`);
     close();
   }, onReload);
-  const addWifi = useAction(async (form: HTMLFormElement) => {
-    const values = formValues(form);
-    await api.post(`/reseller/devices/${device.id}/wifi`, {
-      name: values.name,
-      password: values.password,
-      hidden,
-      band,
-    });
-    setHidden(false);
-    setBand("both");
-    close();
-  }, onReload);
-  const pending = rename.pending || retry.pending || remove.pending || addWifi.pending;
-  const error = rename.error || retry.error || remove.error || addWifi.error;
+  const pending = rename.pending || retry.pending || remove.pending;
+  const error = rename.error || retry.error || remove.error;
   const label = device.name ?? device.model ?? device.mac;
   const networks = device.wifi ?? [];
   const lastSeen = device.lastSeenAt
@@ -594,16 +584,13 @@ function DeviceCard({
               <FactChip label={t("reseller.devices.card.firmware")} value={device.firmware || "—"} mono />
               <FactChip label={t("reseller.devices.card.lastSeen")} value={lastSeen} />
               {networks.length > 0 ? (
-                networks.slice(0, 2).map((network) => (
-                  <span
-                    className="inline-flex items-center gap-1 rounded-lg border border-advo-border/70 bg-advo-page px-2 py-1 text-[10px] font-bold text-advo-text"
+                networks.map((network) => (
+                  <WifiNetworkMenu
                     key={network.id}
-                    title={network.name}
-                  >
-                    <Wifi className="h-3 w-3 text-advo-blue" />
-                    <span className="max-w-[7rem] truncate">{network.name}</span>
-                    {network.secured ? <Lock className="h-2.5 w-2.5 text-slate-400" /> : null}
-                  </span>
+                    network={network}
+                    t={t}
+                    onSelect={(mode) => setWifiDialog({ mode, network })}
+                  />
                 ))
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-lg border border-dashed border-advo-border px-2 py-1 text-[10px] font-semibold text-advo-muted">
@@ -620,7 +607,7 @@ function DeviceCard({
           <RowAction
             icon={Wifi}
             label={t("reseller.devices.action.wifi")}
-            onPress={() => setDialog("wifi")}
+            onPress={() => setWifiDialog({ mode: "create" })}
           />
           <RowAction
             icon={Pencil}
@@ -653,22 +640,16 @@ function DeviceCard({
                       ? t("reseller.devices.retry.title")
                       : dialog === "remove"
                         ? t("reseller.devices.remove.title")
-                        : dialog === "wifi"
-                          ? t("reseller.devices.wifi.title")
-                          : ""}
+                        : ""}
                 </Modal.Heading>
                 <p className="mt-1 text-xs text-advo-muted">
                   {dialog === "rename"
                     ? t("reseller.devices.rename.subtitle")
                     : dialog === "retry"
                       ? t("reseller.devices.retry.subtitle")
-                      : dialog === "wifi"
-                        ? t("reseller.devices.wifi.subtitle", {
-                            site: device.site?.name ?? t("reseller.devices.card.noSite"),
-                          })
-                        : dialog === "remove"
-                          ? t("reseller.devices.remove.body", { name: label })
-                          : ""}
+                      : dialog === "remove"
+                        ? t("reseller.devices.remove.body", { name: label })
+                        : ""}
                 </p>
               </Modal.Header>
               <Modal.Body>
@@ -757,83 +738,205 @@ function DeviceCard({
                     </Button>
                   </div>
                 ) : null}
-                {dialog === "wifi" ? (
-                  <form
-                    className="space-y-3"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void addWifi.run(event.currentTarget);
-                    }}
-                  >
-                    <DeviceField
-                      id={`wifi-name-${device.id}`}
-                      label={t("reseller.devices.wifi.name")}
-                      name="name"
-                      required
-                    />
-                    <DeviceField
-                      autoComplete="new-password"
-                      id={`wifi-pass-${device.id}`}
-                      label={t("reseller.devices.wifi.password")}
-                      name="password"
-                      type="password"
-                    />
-                    <p className="-mt-1 text-[11px] text-advo-muted">
-                      {t("reseller.devices.wifi.passwordHint")}
-                    </p>
-                    <label className="flex items-center gap-2 text-xs font-bold text-advo-text">
-                      <input
-                        checked={hidden}
-                        className="size-4 accent-advo-blue"
-                        onChange={(event) => setHidden(event.target.checked)}
-                        type="checkbox"
-                      />
-                      {t("reseller.devices.wifi.hide")}
-                    </label>
-                    <div className="space-y-1">
-                      <p className="text-xs font-bold text-advo-text">
-                        {t("reseller.devices.wifi.band")}
-                      </p>
-                      <div className="grid grid-cols-3 gap-1.5" role="group">
-                        {(["2.4", "5", "both"] as const).map((choice) => (
-                          <button
-                            className={`rounded-xl border px-2 py-2 text-[11px] font-bold transition ${
-                              band === choice
-                                ? "border-advo-blue bg-advo-blue text-white"
-                                : "border-advo-border bg-advo-page text-advo-text"
-                            }`}
-                            key={choice}
-                            onClick={() => setBand(choice)}
-                            type="button"
-                          >
-                            {choice === "2.4"
-                              ? t("reseller.devices.wifi.band24")
-                              : choice === "5"
-                                ? t("reseller.devices.wifi.band5")
-                                : t("reseller.devices.wifi.bandBoth")}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <DialogActions
-                      cancel={t("reseller.devices.form.cancel")}
-                      onCancel={close}
-                      pending={pending}
-                      submit={
-                        addWifi.pending
-                          ? t("reseller.devices.wifi.pending")
-                          : t("reseller.devices.wifi.submit")
-                      }
-                    />
-                  </form>
-                ) : null}
               </Modal.Body>
               <Modal.CloseTrigger aria-label={t("reseller.devices.form.cancel")} />
             </Modal.Dialog>
           </Modal.Container>
         </Modal.Backdrop>
       </Modal.Root>
+      {wifiDialog ? (
+        <DeviceWifiDialog
+          dialog={wifiDialog}
+          deviceId={device.id}
+          siteName={device.site?.name ?? t("reseller.devices.card.noSite")}
+          onClose={() => setWifiDialog(null)}
+          onReload={onReload}
+          t={t}
+        />
+      ) : null}
     </Card>
+  );
+}
+
+function WifiNetworkMenu({
+  network,
+  t,
+  onSelect,
+}: {
+  network: DeviceWifi;
+  t: I18n["t"];
+  onSelect: (mode: "edit" | "delete") => void;
+}) {
+  const className = "inline-flex max-w-full items-center gap-1 rounded-lg border border-advo-border/70 bg-advo-page px-2 py-1 text-[10px] font-bold text-advo-text";
+  const label = (
+    <>
+      <Wifi aria-hidden="true" className="size-3 shrink-0 text-advo-blue" />
+      <span className="max-w-[12rem] truncate">{network.name}</span>
+      {network.secured ? <Lock aria-hidden="true" className="size-2.5 shrink-0 text-advo-muted" /> : null}
+    </>
+  );
+  if (network.manageable === false) return <span className={className} title={network.name}>{label}</span>;
+
+  return (
+    <Dropdown>
+      <Dropdown.Trigger
+        className={`${className} cursor-pointer transition hover:border-advo-blue focus-visible:outline-2 focus-visible:outline-advo-blue`}
+      >
+        {label}
+        <ChevronDown aria-hidden="true" className="size-3 shrink-0 text-advo-muted" />
+      </Dropdown.Trigger>
+      <Dropdown.Popover placement="bottom start">
+        <Dropdown.Menu aria-label={network.name} onAction={(key) => onSelect(key === "edit" ? "edit" : "delete")}>
+          <Dropdown.Item id="edit" textValue={t("reseller.devices.wifi.edit")}>
+            <Pencil aria-hidden="true" className="size-4" />
+            {t("reseller.devices.wifi.edit")}
+          </Dropdown.Item>
+          <Dropdown.Item className="text-danger" id="delete" textValue={t("reseller.devices.wifi.delete")}>
+            <Trash2 aria-hidden="true" className="size-4" />
+            {t("reseller.devices.wifi.delete")}
+          </Dropdown.Item>
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
+  );
+}
+
+function DeviceWifiDialog({
+  dialog,
+  deviceId,
+  siteName,
+  onClose,
+  onReload,
+  t,
+}: {
+  dialog: WifiDialog;
+  deviceId: string;
+  siteName: string;
+  onClose: () => void;
+  onReload: () => Promise<void>;
+  t: I18n["t"];
+}) {
+  const network = dialog.mode === "create" ? null : dialog.network;
+  const [hidden, setHidden] = useState(network?.hidden ?? false);
+  const [band, setBand] = useState<DeviceWifi["band"]>(network?.band ?? "both");
+  const path = `/reseller/devices/${deviceId}/wifi`;
+  const action = useAction(async (form?: HTMLFormElement) => {
+    const target = `${path}/${encodeURIComponent(network?.id ?? "")}`;
+    if (dialog.mode === "delete") {
+      await api.del(target);
+      return;
+    }
+    if (!form) return;
+    const values = formValues(form);
+    const body = { name: values.name, password: values.password, hidden, band };
+    if (dialog.mode === "edit") await api.patch(target, body);
+    else await api.post(path, body);
+  }, async () => {
+    await onReload();
+    onClose();
+  });
+  const overlay = useOverlayState({
+    isOpen: true,
+    onOpenChange: (next) => {
+      if (!next && !action.pending) onClose();
+    },
+  });
+  const cancel = t("reseller.devices.form.cancel");
+
+  return (
+    <Modal.Root state={overlay}>
+      <Modal.Backdrop isDismissable={!action.pending} isKeyboardDismissDisabled={action.pending}>
+        <Modal.Container size="md">
+          <Modal.Dialog className="bg-white">
+            <Modal.Header>
+              <Modal.Heading>
+                {dialog.mode === "delete"
+                  ? t("reseller.devices.wifi.deleteTitle")
+                  : dialog.mode === "edit" ? t("reseller.devices.wifi.editTitle") : t("reseller.devices.wifi.title")}
+              </Modal.Heading>
+              <p className="mt-1 text-xs text-advo-muted">
+                {dialog.mode === "delete"
+                  ? t("reseller.devices.wifi.deleteBody", { name: dialog.network.name, site: siteName })
+                  : dialog.mode === "edit"
+                    ? t("reseller.devices.wifi.editBody", { site: siteName })
+                    : t("reseller.devices.wifi.subtitle", { site: siteName })}
+              </p>
+            </Modal.Header>
+            <Modal.Body>
+              {action.error ? <Notice tone="danger">{action.error}</Notice> : null}
+              {dialog.mode === "delete" ? (
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button autoFocus isDisabled={action.pending} onPress={onClose} type="button" variant="outline">
+                    {t("reseller.devices.remove.no")}
+                  </Button>
+                  <Button isDisabled={action.pending} onPress={() => void action.run()} type="button" variant="danger">
+                    {action.pending ? t("reseller.devices.wifi.deleting") : t("reseller.devices.wifi.confirmDelete")}
+                  </Button>
+                </div>
+              ) : (
+                <form className="space-y-3" onSubmit={(event) => {
+                  event.preventDefault();
+                  void action.run(event.currentTarget);
+                }}>
+                  <DeviceField
+                    defaultValue={network?.name}
+                    id={`wifi-name-${deviceId}`}
+                    label={t("reseller.devices.wifi.name")}
+                    name="name"
+                    required
+                  />
+                  <DeviceField
+                    autoComplete="new-password"
+                    id={`wifi-pass-${deviceId}`}
+                    label={t("reseller.devices.wifi.password")}
+                    name="password"
+                    type="password"
+                  />
+                  <p className="-mt-1 text-[11px] text-advo-muted">
+                    {t(dialog.mode === "edit" ? "reseller.devices.wifi.editPasswordHint" : "reseller.devices.wifi.passwordHint")}
+                  </p>
+                  <label className="flex items-center gap-2 text-xs font-bold text-advo-text">
+                    <input checked={hidden} className="size-4 accent-advo-blue" onChange={(event) => setHidden(event.target.checked)} type="checkbox" />
+                    {t("reseller.devices.wifi.hide")}
+                  </label>
+                  <fieldset className="space-y-1">
+                    <legend className="text-xs font-bold text-advo-text">{t("reseller.devices.wifi.band")}</legend>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {([
+                        ["2.4", "reseller.devices.wifi.band24"],
+                        ["5", "reseller.devices.wifi.band5"],
+                        ["both", "reseller.devices.wifi.bandBoth"],
+                      ] as const).map(([choice, label]) => (
+                        <button
+                          aria-pressed={band === choice}
+                          className={`rounded-xl border px-2 py-2 text-[11px] font-bold transition ${band === choice
+                            ? "border-advo-blue bg-advo-blue text-white"
+                            : "border-advo-border bg-advo-page text-advo-text"}`}
+                          key={choice}
+                          onClick={() => setBand(choice)}
+                          type="button"
+                        >
+                          {t(label)}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <DialogActions
+                    cancel={cancel}
+                    onCancel={onClose}
+                    pending={action.pending}
+                    submit={dialog.mode === "edit"
+                      ? t(action.pending ? "reseller.devices.wifi.saving" : "common.save")
+                      : t(action.pending ? "reseller.devices.wifi.pending" : "reseller.devices.wifi.submit")}
+                  />
+                </form>
+              )}
+            </Modal.Body>
+            <Modal.CloseTrigger aria-label={cancel} isDisabled={action.pending} />
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal.Root>
   );
 }
 

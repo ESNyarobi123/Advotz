@@ -19,12 +19,14 @@ import { saveController } from "./network/controllers.service.js";
 import {
   createDeviceWifi,
   createSite,
+  deleteDeviceWifi,
   getSite,
   listDevices,
   provisionSite,
   renameDevice,
   retryDeviceAdopt,
   submitDeviceClaim,
+  updateDeviceWifi,
   updateSite,
 } from "./network/sites.service.js";
 import { createPackage } from "./catalog/packages.service.js";
@@ -457,6 +459,14 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
         secured: true,
       }),
     ]);
+    const changes = { name: "Cafe Evening", band: "5" as const, hidden: false };
+    await expect(updateDeviceWifi(B.resellerId, adopted.device.id, wifi.id, changes)).rejects.toThrow();
+    await expect(deleteDeviceWifi(B.resellerId, adopted.device.id, wifi.id)).rejects.toThrow();
+    await expect(updateDeviceWifi(A.resellerId, adopted.device.id, wifi.id, changes)).resolves.toMatchObject({
+      id: wifi.id, ...changes, secured: true,
+    });
+    await expect(deleteDeviceWifi(A.resellerId, adopted.device.id, wifi.id)).resolves.toEqual({ ok: true });
+    expect((await listDevices(A.resellerId)).find((device) => device.id === adopted.device.id)?.wifi).toEqual([]);
     await expect(
       retryDeviceAdopt(A.resellerId, adopted.device.id, {
         deviceUsername: "admin",

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { CAPABILITY_OPERATIONS, unsupported, type CapabilityResult, type ControllerCapabilities } from "./capabilities.js";
 import {
   normalizeMac,
@@ -16,6 +17,8 @@ import {
   type RemoteDevice,
   type RemoteOperationResult,
   type RemoteWifi,
+  type UpdateWifiInput,
+  type WifiLocator,
   type RenameDeviceInput,
   type RemoteSiteLocator,
   type RemoteSiteResult,
@@ -152,7 +155,7 @@ export class FakeOmadaAdapter implements OmadaControllerAdapter {
       throw new ControllerError("WiFi password must be 8 to 63 characters", "rejected", false);
     }
     const network: RemoteWifi = {
-      id: `fake-ssid-${this.state.wifi.get(input.remoteSiteId)?.length ?? 0}`,
+      id: randomUUID(),
       name: input.name,
       band: input.band,
       hidden: input.hidden,
@@ -161,6 +164,23 @@ export class FakeOmadaAdapter implements OmadaControllerAdapter {
     const current = this.state.wifi.get(input.remoteSiteId) ?? [];
     this.state.wifi.set(input.remoteSiteId, [...current, network]);
     return network;
+  }
+
+  async updateWifi(input: UpdateWifiInput): Promise<RemoteWifi> {
+    const current = this.state.wifi.get(input.remoteSiteId) ?? [];
+    const existing = current.find((network) => network.id === input.ssidId);
+    if (!existing) throw new ControllerError("WiFi network not found", "rejected", false);
+    const updated = {
+      ...existing, name: input.name, band: input.band, hidden: input.hidden,
+      secured: existing.secured || Boolean(input.password),
+    };
+    this.state.wifi.set(input.remoteSiteId, current.map((network) => network === existing ? updated : network));
+    return updated;
+  }
+
+  async deleteWifi(input: WifiLocator): Promise<void> {
+    const current = this.state.wifi.get(input.remoteSiteId) ?? [];
+    this.state.wifi.set(input.remoteSiteId, current.filter((network) => network.id !== input.ssidId));
   }
 
   async listClients(): Promise<RemoteClient[]> {

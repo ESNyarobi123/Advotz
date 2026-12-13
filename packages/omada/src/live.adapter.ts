@@ -10,6 +10,8 @@ import {
   type CreateWifiInput,
   type ForgetDeviceInput,
   type RemoteWifi,
+  type UpdateWifiInput,
+  type WifiLocator,
   type RenameDeviceInput,
   type AuthorizationResult,
   type ClientAuthorizationInput,
@@ -63,6 +65,13 @@ function firstCounter(row: Record<string, unknown>, keys: readonly string[]): bi
 const SITE_CREATE_TIMEOUT_MS = 45_000;
 /** Portal writes make the Controller rebuild its auth policy; slower than a plain read. */
 const PORTAL_WRITE_TIMEOUT_MS = 30_000;
+
+const SSID_BASIC_FIELDS = [
+  "autoWanAccess", "guestNetEnable", "security", "oweEnable", "vlanEnable", "vlanId",
+  "pskSetting", "entSetting", "ppskSetting", "mloEnable", "pmfMode", "enable11r",
+  "hidePwd", "greEnable", "vlanSetting", "prohibitWifiShare", "enhancedIotConnectivity",
+  "CondBroadcastCtrl",
+] as const;
 
 /**
  * The site device account and its password, as Omada will accept them.
@@ -348,7 +357,7 @@ export class LiveOmadaAdapter implements OmadaControllerAdapter {
     if (!api.has("listSsids")) return [];
     const listed = await api.call("listWlans", { siteId: input.remoteSiteId });
     const wlans = Array.isArray(listed) ? (listed as Array<{ id?: string; wlanId?: string }>) : [];
-    const networks: RemoteWifi[] = [];
+    const networks = new Map<string, RemoteWifi>();
     for (const wlan of wlans) {
       const wlanId = wlan.id || wlan.wlanId;
       if (!wlanId) continue;
@@ -357,16 +366,19 @@ export class LiveOmadaAdapter implements OmadaControllerAdapter {
       for (const row of list) {
         const name = String(row.name ?? "");
         if (!name) continue;
-        networks.push({
-          id: String(row.id ?? row.ssidId ?? name),
+        const id = String(row.id ?? row.ssidId ?? "");
+        const key = id || `${wlanId}:${name}`;
+        networks.set(key, {
+          id: key,
           name,
           band: bandFromOmada(row.band),
           hidden: row.broadcast === false,
           secured: Number(row.security ?? 0) !== 0,
+          manageable: /^[\w-]+$/.test(id),
         });
       }
     }
-    return networks;
+    return [...networks.values()];
   }
 
   async createWifi(input: CreateWifiInput): Promise<RemoteWifi> {
@@ -399,6 +411,56 @@ export class LiveOmadaAdapter implements OmadaControllerAdapter {
     }
     await api.call("createSsid", { siteId: input.remoteSiteId, wlanId, payload });
     return { id: input.name, name: input.name, band: input.band, hidden: input.hidden, secured };
+  }
+
+  async updateWifi(input: UpdateWifiInput): Promise<RemoteWifi> {
+    const api = this.requireOpenApi("updateSsidBasicConfigBySite");
+    const params = { siteId: input.remoteSiteId, ssidId: input.ssidId };
+    const result = await api.call("getSsidDetailBySite", params);
+    const detail = result as Record<string, unknown> | null;
+    const currentBand = detail?.band;
+    const security = detail?.security;
+    if (!detail || String(detail.id ?? detail.ssidId ?? "") !== input.ssidId ||
+        typeof currentBand !== "number" || typeof security !== "number") {
+      throw new ControllerError("Incomplete WiFi configuration", "protocol", false);
+    }
+    const payload: Record<string, unknown> = {
+      name: input.name,
+      band: bandFromOmada(currentBand) === input.band ? currentBand : (currentBand & ~3) | bandToOmada(input.band),
+      broadcast: !input.hidden,
+    };
+    for (const field of SSID_BASIC_FIELDS) {
+      if (detail[field] !== undefined && detail[field] !== null) payload[field] = detail[field];
+    }
+    const password = input.password?.trim();
+    if (password && security !== 0 && security !== 3) {
+      const message = "This WiFi uses an authentication mode that does not accept a shared password.";
+      throw new ControllerError(message, "rejected", false, undefined, message);
+    }
+    if (password) {
+      payload.security = 3;
+      payload.pskSetting = {
+        versionPsk: 3, encryptionPsk: 1, gikRekeyPskEnable: false,
+        ...(typeof detail.pskSetting === "object" ? detail.pskSetting : {}),
+        securityKey: password,
+      };
+      if (security === 0) payload.oweEnable = false;
+    } else if (security === 3) {
+      const key = (detail.pskSetting as { securityKey?: string } | undefined)?.securityKey;
+      if (detail.hidePwd === true || typeof key !== "string" || key.length < 8 || /^\*+$/.test(key)) {
+        const message = "Omada hides this WiFi password. Enter the existing or a new password to save changes.";
+        throw new ControllerError(message, "rejected", false, undefined, message);
+      }
+    }
+    await api.call("updateSsidBasicConfigBySite", { ...params, payload });
+    return { id: input.ssidId, name: input.name, band: input.band, hidden: input.hidden, secured: payload.security !== 0 };
+  }
+
+  async deleteWifi(input: WifiLocator): Promise<void> {
+    await this.requireOpenApi("deleteSsidBySite").call("deleteSsidBySite", {
+      siteId: input.remoteSiteId,
+      ssidId: input.ssidId,
+    });
   }
 
   /** Uses the site's default WLAN group, creating one when the controller has none. */

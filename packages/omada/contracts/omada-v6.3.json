@@ -219,6 +219,26 @@
       "verified": true,
       "evidence": "Omada 6.3.0.45 OpenAPI CreateSsidOpenApiVO: name, band bitmask, broadcast, security 0 or 3 with pskSetting.securityKey"
     },
+    "getSsidDetailBySite": {
+      "method": "GET",
+      "path": "/openapi/v1/{omadacId}/sites/{siteId}/wireless-network/ssids/{ssidId}",
+      "resultPath": "result",
+      "verified": false,
+      "evidence": "Published Server B v6.3 OpenAPI getSsidDetailV2. Controller read not exercised."
+    },
+    "updateSsidBasicConfigBySite": {
+      "method": "PATCH",
+      "path": "/openapi/v1/{omadacId}/sites/{siteId}/wireless-network/ssids/{ssidId}/basic-config",
+      "bodyTemplate": "{{payload}}",
+      "verified": false,
+      "evidence": "Published Server B v6.3 OpenAPI updateSsidBasicConfigBySite. Controller write not exercised."
+    },
+    "deleteSsidBySite": {
+      "method": "DELETE",
+      "path": "/openapi/v1/{omadacId}/sites/{siteId}/wireless-network/ssids/{ssidId}",
+      "verified": false,
+      "evidence": "Published Server B v6.3 OpenAPI deleteSsidBySite. Controller write not exercised."
+    },
     "setPreAuth": {
       "method": "PATCH",
       "path": "/openapi/v1/{omadacId}/sites/{siteId}/setting/access-control",
