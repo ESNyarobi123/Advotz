@@ -187,6 +187,15 @@ export class FakeOmadaAdapter implements OmadaControllerAdapter {
     return [];
   }
 
+  async listActiveWifiClients(input: RemoteSiteLocator & { page: number; query?: string }) {
+    const query = input.query?.toLowerCase() ?? "";
+    const mac = normalizeMac(query);
+    const clients = (await this.listClients()).filter((client) => client.connected &&
+      (!query || (mac !== null && normalizeMac(client.mac) === mac) ||
+        [client.name, client.mac, client.ip].some((part) => part?.toLowerCase().includes(query))));
+    return { clients: clients.slice((input.page - 1) * 50, input.page * 50), total: clients.length };
+  }
+
   async provisionSsid(): Promise<RemoteOperationResult> {
     return { ok: false, unsupported: true, reason: "SSID provisioning unverified" };
   }

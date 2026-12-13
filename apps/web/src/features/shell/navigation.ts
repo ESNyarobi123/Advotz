@@ -18,6 +18,7 @@ import {
   Inbox,
   Layers,
   LayoutDashboard,
+  Link2,
   ListOrdered,
   Mail,
   MapPin,
@@ -95,6 +96,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/reseller/vouchers": Ticket,
   "/reseller/captive-portal": Palette,
   "/reseller/customers": Users,
+  "/reseller/binding": Link2,
   "/reseller/orders": Receipt,
   "/reseller/wallet": ArrowUpRight,
   "/reseller/support": HelpCircle,
@@ -208,7 +210,10 @@ export const SECTIONS: Record<Role, NavSection[]> = {
       item("/reseller/vouchers", "nav.vouchers"),
       item("/reseller/captive-portal", "nav.captivePortal"),
     ]),
-    section("customers", "nav.group.customers", [item("/reseller/customers", "nav.customersAndAccess")]),
+    section("customers", "nav.group.customers", [
+      item("/reseller/customers", "nav.customersAndAccess"),
+      item("/reseller/binding", "nav.binding"),
+    ]),
     section("billing", "nav.group.billing", [
       item("/reseller/orders", "nav.payments"),
       // Subscription sits directly under Payments so everything the reseller

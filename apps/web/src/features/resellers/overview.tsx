@@ -54,6 +54,7 @@ import { ResellerUsageCard } from "@/features/resellers/usage-card";
 import { useSessionUser } from "@/features/shell/DashboardShell";
 import { useResource } from "@/lib/hooks";
 import { useI18n, type I18n } from "@/lib/i18n";
+import { SalesChannelsResource } from "./sales-channels";
 import { RecentTransactions } from "./overview-transactions";
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -182,11 +183,11 @@ function meteredValue(used: number, limit: number | null, t: I18n["t"]) {
 export function ResellerOverviewScreen() {
   const { siteId, scoped } = useSiteScope();
   return (
-    <ScopedOverview key={siteId ?? "all"} path={scoped("/reseller/overview")} />
+    <ScopedOverview key={siteId ?? "all"} path={scoped("/reseller/overview")} salesPath={scoped("/reseller/sales-channels")} />
   );
 }
 
-function ScopedOverview({ path }: { path: string | null }) {
+function ScopedOverview({ path, salesPath }: { path: string | null; salesPath: string | null }) {
   const { t } = useI18n();
   const overview = useResource<ResellerOverview>(path);
   const [refresh, setRefresh] = useState(0);
@@ -224,6 +225,8 @@ function ScopedOverview({ path }: { path: string | null }) {
           ))}
         </nav>
       </div>
+
+      <SalesChannelsResource path={salesPath} refresh={refresh} />
 
       <ResourceView resource={overview}>
         {(o) => <OverviewBody data={o} refresh={refresh} />}
@@ -382,7 +385,7 @@ function OverviewBody({
           })}
           icon={<Activity />}
           iconTone="accent"
-          label={t("reseller.overview.revenueToday")}
+          label={t("reseller.salesChannels.mobileToday")}
           spark={spark}
           sparkColor={CHART_COLORS.gold}
           value={formatTzs(o.salesToday.amountTzs)}

@@ -85,6 +85,13 @@
       "verified": true,
       "evidence": "Live Controller 6.3.0.111: GET clients/{clientMac} answers -41011 'This client does not exist.' for an offline MAC, so the route is served"
     },
+    "listActiveWifiClients": {
+      "method": "GET",
+      "path": "/openapi/v1/{omadacId}/sites/{siteId}/clients?page={page}&pageSize=50&filters.wireless=true&searchKey={query}",
+      "resultPath": "result",
+      "verified": false,
+      "evidence": "Server B v6.3 OpenAPI getGridActiveClients: wireless filter, search and pagination."
+    },
     "blockClient": {
       "method": "POST",
       "path": "/openapi/v1/{omadacId}/sites/{siteId}/clients/{clientMac}/block",

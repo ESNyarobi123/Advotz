@@ -17,6 +17,8 @@ export type VoucherGroup = {
     downloadKbps?: number | null;
     uploadKbps?: number | null;
   };
+  resellerName?: string;
+  createdByName?: string | null;
   branding?: { name: string; logoUrl: string | null };
   /** Includes UNUSED / IN_USE / USED plus raw VoucherState keys. */
   counts: Record<string, number>;
@@ -27,11 +29,13 @@ export type VoucherRow = {
   code: string;
   state: string;
   redeemedAt: string | null;
+  soldAt?: string | null;
+  saleAmountTzs?: string | null;
   grant: { state: string; expiresAt: string | null } | null;
 };
 
 /** Guest-facing lifecycle for filters and chips. */
-export type VoucherLifecycle = "unused" | "in_use" | "used";
+export type VoucherLifecycle = "unused" | "in_use" | "used" | "void";
 
 export const VOUCHER_GROUP_STATE_LABELS: Record<string, string> = {
   ACTIVE: "Active",
@@ -42,6 +46,7 @@ export const VOUCHER_LIFECYCLE_LABELS: Record<VoucherLifecycle, string> = {
   unused: "Unused",
   in_use: "In use",
   used: "Used",
+  void: "Void",
 };
 
 export function friendlyVoucherLabel(labels: Record<string, string>, value: string): string {
@@ -51,9 +56,10 @@ export function friendlyVoucherLabel(labels: Record<string, string>, value: stri
 /**
  * Unused = never redeemed.
  * In use = redeemed and the grant is still live.
- * Used = redeemed after the session ended, or revoked/expired.
+ * Used = redeemed after the session ended, or expired.
  */
 export function voucherLifecycle(v: VoucherRow): VoucherLifecycle {
+  if (v.state === "REVOKED" || v.state === "DELETED") return "void";
   if (v.state === "UNUSED") return "unused";
   if (v.state === "REDEEMED") {
     const grantState = v.grant?.state;
@@ -71,6 +77,7 @@ export function lifecycleTone(life: VoucherLifecycle): "success" | "warning" | "
 export function lifecycleChipClass(life: VoucherLifecycle): string {
   if (life === "unused") return "bg-emerald-50 text-emerald-700";
   if (life === "in_use") return "bg-amber-50 text-amber-800";
+  if (life === "void") return "bg-rose-100 text-rose-800";
   return "bg-slate-200 text-slate-600";
 }
 
@@ -84,11 +91,13 @@ export function groupLifecycleCounts(group: VoucherGroup): {
   unused: number;
   inUse: number;
   used: number;
+  void: number;
 } {
   return {
     unused: group.counts.UNUSED ?? 0,
     inUse: group.counts.IN_USE ?? 0,
     used: group.counts.USED ?? 0,
+    void: group.counts.REVOKED ?? 0,
   };
 }
 

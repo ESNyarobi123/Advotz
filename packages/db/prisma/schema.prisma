@@ -1046,6 +1046,9 @@ model Voucher {
   codeEnc    String
   state      VoucherState @default(UNUSED)
   redeemedAt DateTime?
+  soldAt     DateTime?
+  saleAmountTzs BigInt?
+  saleSiteId String? @db.Uuid
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
@@ -1054,6 +1057,7 @@ model Voucher {
 
   @@index([resellerId, state])
   @@index([groupId])
+  @@index([resellerId, soldAt])
 }
 
 model AccessGrant {
@@ -1062,6 +1066,9 @@ model AccessGrant {
   siteId               String     @db.Uuid
   orderId              String?    @unique @db.Uuid
   voucherId            String?    @unique @db.Uuid
+  bindingRequestId     String?    @db.Uuid
+  bindingAmountTzs     BigInt?
+  bindingClientName    String?
   packageRevisionId    String     @db.Uuid
   packageSnapshot      Json
   durationSeconds      Int
@@ -1088,6 +1095,7 @@ model AccessGrant {
 
   @@index([resellerId, state])
   @@index([state, expiresAt])
+  @@unique([resellerId, bindingRequestId])
 }
 
 model AccessGrantDevice {

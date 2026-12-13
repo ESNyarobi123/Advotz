@@ -34,6 +34,43 @@ async function paidSales(where: {
   return { count: agg._count, amountTzs: agg._sum.amountTzs ?? 0n };
 }
 
+export async function resellerSalesChannels(resellerId: string, siteId?: string) {
+  const [reseller, mobile, stock, sales, bindings] = await Promise.all([
+    prisma.reseller.findUniqueOrThrow({ where: { id: resellerId }, select: { id: true, businessName: true } }),
+    paidSales({ resellerId, siteId }),
+    prisma.voucher.groupBy({
+      by: ["state"],
+      where: {
+        resellerId,
+        ...(siteId ? { group: { packageRevision: { package: { assignments: { some: { siteId } } } } } } : {}),
+      },
+      _count: true,
+    }),
+    prisma.voucher.aggregate({
+      where: { resellerId, saleSiteId: siteId, soldAt: { not: null } },
+      _count: true, _sum: { saleAmountTzs: true },
+    }),
+    prisma.accessGrant.aggregate({
+      where: { resellerId, siteId, bindingAmountTzs: { gt: 0n }, confirmedAt: { not: null } },
+      _count: true, _sum: { bindingAmountTzs: true },
+    }),
+  ]);
+  const byState = new Map(stock.map(({ state, _count }) => [state, _count]));
+  const voucher = { count: sales._count, amountTzs: sales._sum.saleAmountTzs ?? 0n };
+  const binding = { count: bindings._count, amountTzs: bindings._sum.bindingAmountTzs ?? 0n };
+  return {
+    reseller, mobile, voucher, binding,
+    totalAmountTzs: mobile.amountTzs + voucher.amountTzs + binding.amountTzs,
+    voucherStock: {
+      generated: stock.reduce((total, row) => total + row._count, 0),
+      unused: byState.get("UNUSED") ?? 0,
+      redeemed: byState.get("REDEEMED") ?? 0,
+      void: (byState.get("REVOKED") ?? 0) + (byState.get("DELETED") ?? 0),
+      expired: byState.get("EXPIRED") ?? 0,
+    },
+  };
+}
+
 /**
  * `YYYY-MM-DD` for the Africa/Dar_es_Salaam calendar day that `d` falls in.
  * Tanzania has no DST, so a fixed +3h shift is exact.
@@ -669,7 +706,7 @@ export async function adminResellerDetail(resellerId: string) {
     withdrawals,
     activity,
     wallet,
-    lifetime,
+    salesChannels,
     todaySales,
   ] = await Promise.all([
     prisma.order.findMany({
@@ -703,15 +740,7 @@ export async function adminResellerDetail(resellerId: string) {
       include: { actor: { select: { email: true, role: true } } },
     }),
     walletSummary("RESELLER", resellerId),
-    prisma.order.aggregate({
-      where: {
-        resellerId,
-        purpose: "WIFI_PACKAGE",
-        paymentState: { in: ["PAID", "OVERPAID"] },
-      },
-      _sum: { amountTzs: true },
-      _count: true,
-    }),
+    resellerSalesChannels(resellerId),
     paidSales({ resellerId, since: startOfDarDay() }),
   ]);
 
@@ -745,14 +774,15 @@ export async function adminResellerDetail(resellerId: string) {
     reseller: { ...reseller, subscriptionOverridden: overridden },
     wallet,
     kpis: {
-      guestRevenueTzs: lifetime._sum.amountTzs ?? 0n,
-      guestOrders: lifetime._count,
+      guestRevenueTzs: salesChannels.mobile.amountTzs,
+      guestOrders: salesChannels.mobile.count,
       todayRevenueTzs: todaySales.amountTzs,
       todayOrders: todaySales.count,
       subscriptionPaidTzs: subscriptionRevenue._sum.amountTzs ?? 0n,
       subscriptionInvoices: subscriptionRevenue._count,
     },
     orders,
+    salesChannels,
     invoices,
     withdrawals,
     activity,

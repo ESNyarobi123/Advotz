@@ -25,6 +25,7 @@ import {
   RefreshCw,
   ShieldCheck,
   MapPin,
+  Link2,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -39,6 +40,8 @@ type Grant = {
   createdAt: string;
   orderId: string | null;
   voucherId: string | null;
+  bindingRequestId?: string | null;
+  bindingClientName?: string | null;
   packageSnapshot: { name?: string };
   site: { name: string };
   devices: Array<{ id: string; clientMac: string; authState: string; lastError: string | null; attempts: number }>;
@@ -54,7 +57,7 @@ type Customer = {
 };
 
 type Presence = "online" | "offline" | "expired" | "pending";
-type ClientFilter = "all" | Presence | "voucher" | "payment";
+type ClientFilter = "all" | Presence | "voucher" | "payment" | "binding";
 
 const ENDED_GRANT_STATES = new Set(["EXPIRED", "QUOTA_EXHAUSTED", "REVOKED"]);
 
@@ -129,9 +132,11 @@ export function ResellerCustomersScreen() {
         if (filter === "pending" && presence !== "pending") return false;
         if (filter === "voucher" && !g.voucherId) return false;
         if (filter === "payment" && !g.orderId) return false;
+        if (filter === "binding" && !g.bindingRequestId) return false;
         if (!term) return true;
         const hay = [
           g.packageSnapshot.name ?? "",
+          g.bindingClientName ?? "",
           g.site.name,
           g.id,
           ...g.devices.map((d) => d.clientMac),
@@ -162,6 +167,11 @@ export function ResellerCustomersScreen() {
       key: "payment",
       label: t("reseller.customers.filter.payment"),
       count: grantList.filter((g) => Boolean(g.orderId)).length,
+    },
+    {
+      key: "binding",
+      label: t("nav.binding"),
+      count: grantList.filter((g) => Boolean(g.bindingRequestId)).length,
     },
   ];
 
@@ -329,10 +339,13 @@ function ClientDetailRow({
   const mac = primaryMac(g);
   const packageName = g.packageSnapshot.name ?? t("reseller.col.package");
   const isPayment = Boolean(g.orderId);
-  const sourceLabel = isPayment
-    ? t("reseller.customers.source.mobilePayment")
-    : t("reseller.customers.source.voucher");
-  const SourceIcon = isPayment ? CreditCard : Ticket;
+  const isBinding = Boolean(g.bindingRequestId);
+  const sourceLabel = isBinding
+    ? t("nav.binding")
+    : isPayment
+      ? t("reseller.customers.source.mobilePayment")
+      : g.voucherId ? t("reseller.customers.source.voucher") : t("reseller.binding.unknownSource");
+  const SourceIcon = isBinding ? Link2 : isPayment ? CreditCard : Ticket;
 
   const presenceStyle = {
     online: {
@@ -374,13 +387,15 @@ function ClientDetailRow({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="truncate text-sm font-black tracking-tight text-advo-text" title={packageName}>
-                {packageName}
+                {g.bindingClientName ? `${g.bindingClientName} · ${packageName}` : packageName}
               </h3>
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  isPayment
-                    ? "bg-advo-blue/10 text-advo-blue ring-1 ring-advo-blue/20"
-                    : "bg-advo-gold-soft text-[#b15f00] ring-1 ring-advo-gold/30"
+                  isBinding
+                    ? "bg-emerald-500/10 text-emerald-600 ring-1 ring-emerald-500/25"
+                    : isPayment
+                      ? "bg-advo-blue/10 text-advo-blue ring-1 ring-advo-blue/20"
+                      : "bg-advo-gold-soft text-[#b15f00] ring-1 ring-advo-gold/30"
                 }`}
               >
                 <SourceIcon className="h-3 w-3" />

@@ -532,6 +532,30 @@ export class LiveOmadaAdapter implements OmadaControllerAdapter {
     }));
   }
 
+  async listActiveWifiClients(input: RemoteSiteLocator & { page: number; query?: string }) {
+    const result = await this.requireOpenApi("listActiveWifiClients").call("listActiveWifiClients", {
+      siteId: input.remoteSiteId, page: input.page, query: input.query ?? "",
+    }) as { data?: Array<Record<string, unknown>>; totalRows?: number } | null;
+    if (!Array.isArray(result?.data)) throw new ControllerError("Invalid Controller client list", "protocol", false);
+    const field = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : undefined;
+    const numericField = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? String(value) : undefined;
+    const clients = result.data.map((row): RemoteClient => ({
+      mac: field(row.mac) ?? "",
+      name: field(row.name) ?? field(row.hostName),
+      ip: field(row.ip),
+      deviceType: field(row.model) ?? field(row.deviceType),
+      apMac: field(row.apMac),
+      apName: field(row.apName),
+      ssidName: field(row.ssid),
+      radioId: numericField(row.radioId),
+      gatewayMac: field(row.gatewayMac),
+      vid: numericField(row.vid),
+      blocked: row.blocked === true,
+      connected: row.active !== false,
+    }));
+    return { clients, total: result.totalRows ?? clients.length };
+  }
+
   async provisionSsid(input: DesiredSsidInput): Promise<RemoteOperationResult> {
     await this.requireOpenApi("provisionSsid").call("provisionSsid", { siteId: input.remoteSiteId, name: input.name });
     return { ok: true };

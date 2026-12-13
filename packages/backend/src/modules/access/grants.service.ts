@@ -87,7 +87,7 @@ export async function activateGrantNow(grantId: string) {
   });
 }
 
-async function scheduleAuthorize(tx: Tx, grantDeviceId: string, delayMs = 0) {
+export async function scheduleAuthorize(tx: Tx, grantDeviceId: string, delayMs = 0) {
   const ev = await emitOutbox(tx, OutboxEventType.GRANT_AUTHORIZE, "AccessGrantDevice", grantDeviceId, { grantDeviceId });
   if (delayMs > 0) {
     await tx.outboxEvent.update({ where: { id: ev.id }, data: { nextAttemptAt: new Date(Date.now() + delayMs) } });

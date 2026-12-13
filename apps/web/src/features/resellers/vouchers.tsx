@@ -17,7 +17,6 @@ import {
   CheckCircle2,
   Sparkles,
   Download,
-  Layers,
   Pencil,
   Trash2,
   Package,
@@ -33,6 +32,8 @@ import {
   voucherPresentation,
 } from "./voucher-shared";
 import { downloadVoucherPdf } from "./voucher-pdf";
+import { SalesChannelsResource } from "./sales-channels";
+import { useI18n } from "@/lib/i18n";
 
 type PackageOption = {
   id: string;
@@ -50,6 +51,7 @@ export function ResellerVouchersScreen() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
+  const [refreshSales, setRefreshSales] = useState(0);
   const packages = useResource<PackageOption[]>(isGeneratorOpen ? scoped("/reseller/packages") : null);
 
   const create = useAction(async (form: HTMLFormElement) => {
@@ -61,7 +63,10 @@ export function ResellerVouchersScreen() {
     });
     form.reset();
     setIsGeneratorOpen(false);
-  }, groups.reload);
+  }, async () => {
+    setRefreshSales((value) => value + 1);
+    await groups.reload();
+  });
 
   async function download(g: VoucherGroup) {
     setDownloadError(null);
@@ -84,16 +89,14 @@ export function ResellerVouchersScreen() {
   }
 
   async function deleteUnused(g: VoucherGroup) {
-    if (!window.confirm("Delete all unused codes in this batch? Redeemed codes are kept.")) return;
+    if (!window.confirm("Void all unused codes without a recorded sale in this batch?")) return;
     await api.post(`/reseller/voucher-groups/${g.id}/delete-unused`);
+    setRefreshSales((value) => value + 1);
     await groups.reload();
   }
 
   const groupList = groups.data ?? [];
   const totalBatches = groupList.length;
-  const totalUnused = groupList.reduce((acc, g) => acc + (g.counts.UNUSED ?? 0), 0);
-  const totalRedeemed = groupList.reduce((acc, g) => acc + (g.counts.REDEEMED ?? 0), 0);
-  const totalCodes = totalUnused + totalRedeemed;
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
@@ -122,12 +125,7 @@ export function ResellerVouchersScreen() {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KpiCard hint="Batches created" icon={Layers} label="Total Batches" tone="blue" value={totalBatches} />
-        <KpiCard hint="Issued across all batches" icon={Ticket} label="Total Codes" tone="indigo" value={totalCodes} />
-        <KpiCard hint="Ready for sale" icon={CheckCircle2} label="Available / Unused" tone="emerald" value={totalUnused} />
-        <KpiCard hint="Activated by guests" icon={Sparkles} label="Redeemed" tone="amber" value={totalRedeemed} />
-      </div>
+      <SalesChannelsResource path={scoped("/reseller/sales-channels")} refresh={refreshSales} vouchersOnly />
 
       <GenerateBatchModal
         error={create.error}
@@ -374,6 +372,7 @@ function VoucherBatchRow({
 }) {
   const { unused, inUse, used } = groupLifecycleCounts(group);
   const { brand } = voucherPresentation(group);
+  const { t } = useI18n();
   const total = unused + inUse + used;
   const soldPct = total > 0 ? Math.round(((inUse + used) / total) * 100) : 0;
 
@@ -409,7 +408,8 @@ function VoucherBatchRow({
                 <span className="text-slate-400">·</span>
                 <span className="font-bold text-advo-text">{formatTzs(group.packageRevision.priceTzs)}</span>
               </span>
-              <span className="font-semibold">{brand}</span>
+              <span className="font-semibold">{group.resellerName || brand}</span>
+              {group.createdByName ? <span>{t("reseller.voucherSales.createdBy", { name: group.createdByName })}</span> : null}
               <span className="text-slate-400">{formatDateTime(group.createdAt)}</span>
             </div>
 
@@ -417,6 +417,9 @@ function VoucherBatchRow({
               <FactChip icon={CheckCircle2} label="Unused" value={`${unused} unused`} tone="emerald" />
               <FactChip icon={Sparkles} label="In use" value={`${inUse} in use`} tone="amber" />
               <FactChip icon={Ticket} label="Used" value={`${used} used`} />
+              <FactChip icon={Ticket} label={t("reseller.salesChannels.generated")} value={`${group.counts.GENERATED ?? total} · ${t("reseller.salesChannels.generated")}`} />
+              <FactChip icon={CheckCircle2} label={t("reseller.salesChannels.sold")} value={`${group.counts.SOLD ?? 0} · ${t("reseller.salesChannels.sold")}`} tone="emerald" />
+              <FactChip icon={Trash2} label={t("reseller.salesChannels.void")} value={`${group.counts.VOID ?? 0} · ${t("reseller.salesChannels.void")}`} />
               {total > 0 ? (
                 <span
                   className="inline-flex min-w-[7rem] flex-1 items-center gap-2 rounded-lg border border-advo-border/70 bg-advo-page px-2 py-1 sm:max-w-[12rem] sm:flex-none"
@@ -450,40 +453,6 @@ function VoucherBatchRow({
           <RowIconButton icon={Trash2} label="Delete unused" onPress={onDeleteUnused} tone="danger" />
         </div>
       </div>
-    </Card>
-  );
-}
-
-function KpiCard({
-  label,
-  value,
-  hint,
-  icon: Icon,
-  tone,
-}: {
-  label: string;
-  value: number;
-  hint: string;
-  icon: LucideIcon;
-  tone: "blue" | "indigo" | "emerald" | "amber";
-}) {
-  const tones = {
-    blue: { icon: "bg-blue-50 text-advo-blue", value: "text-advo-text" },
-    indigo: { icon: "bg-indigo-50 text-indigo-600", value: "text-advo-text" },
-    emerald: { icon: "bg-emerald-50 text-emerald-600", value: "text-emerald-600" },
-    amber: { icon: "bg-amber-50 text-advo-gold", value: "text-advo-text" },
-  }[tone];
-
-  return (
-    <Card className="p-4">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</span>
-        <div className={`flex h-8 w-8 items-center justify-center rounded-xl ${tones.icon}`}>
-          <Icon className="h-4 w-4" />
-        </div>
-      </div>
-      <div className={`mt-2 text-2xl font-bold ${tones.value}`}>{value}</div>
-      <p className="mt-1 text-xs text-slate-500">{hint}</p>
     </Card>
   );
 }

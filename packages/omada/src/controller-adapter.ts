@@ -83,8 +83,16 @@ export function bandFromOmada(value: unknown): WifiBand {
 
 export type RemoteClient = {
   mac: string;
+  name?: string;
+  ip?: string;
+  deviceType?: string;
   apMac?: string;
+  apName?: string;
   ssidName?: string;
+  radioId?: string;
+  gatewayMac?: string;
+  vid?: string;
+  blocked?: boolean;
   connected: boolean;
   /**
    * Traffic counters, only when the Controller includes them in the client row.
@@ -192,6 +200,7 @@ export interface OmadaControllerAdapter {
   updateWifi(input: UpdateWifiInput): Promise<RemoteWifi>;
   deleteWifi(input: WifiLocator): Promise<void>;
   listClients(input: RemoteSiteLocator): Promise<RemoteClient[]>;
+  listActiveWifiClients(input: RemoteSiteLocator & { page: number; query?: string }): Promise<{ clients: RemoteClient[]; total: number }>;
   provisionSsid(input: DesiredSsidInput): Promise<RemoteOperationResult>;
   configureExternalPortal(input: DesiredPortalInput): Promise<RemoteOperationResult>;
   authorizeClient(input: ClientAuthorizationInput): Promise<AuthorizationResult>;

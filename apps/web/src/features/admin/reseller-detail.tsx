@@ -1,5 +1,6 @@
 "use client";
 
+import { SalesChannelsPanel, type SalesChannels } from "@/features/resellers/sales-channels";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { formatDateTime, formatTzs } from "@advo/api-client";
@@ -157,6 +158,7 @@ type Activity = {
 };
 
 export type ResellerDetail = {
+  salesChannels?: SalesChannels;
   reseller: {
     id: string;
     businessName: string;
@@ -877,6 +879,7 @@ function PaymentsTab({ detail }: { detail: ResellerDetail }) {
 
   return (
     <div className="space-y-5">
+      {detail.salesChannels ? <SalesChannelsPanel sales={detail.salesChannels} /> : null}
       <Panel
         description={t("admin.resellers.payments.description")}
         icon={<CircleDollarSign />}

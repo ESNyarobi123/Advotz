@@ -48,6 +48,7 @@ import {
 } from "../../common/guards/session.guard.js";
 import { enumQuery, parse, type HttpReply } from "../../common/http.js";
 import { enforceRateLimit } from "../../common/rate-limit.js";
+import { bindWifiClient, listBindingClients } from "../access/binding.service.js";
 import {
   getGrantForReseller,
   listGrants,
@@ -71,7 +72,9 @@ import {
   exportVoucherGroupCsv,
   listVoucherGroups,
   listVouchers,
+  recordVoucherSale,
   renameVoucherGroup,
+  voidVoucher,
 } from "../catalog/vouchers.service.js";
 import { accountHistory, walletSummary } from "../ledger/ledger.service.js";
 import {
@@ -107,6 +110,7 @@ import {
   resellerCustomers,
   resellerOrders,
   resellerOverview,
+  resellerSalesChannels,
 } from "../reports/reports.service.js";
 import { USAGE_RANGES, resellerUsage } from "../usage/usage.service.js";
 import {
@@ -149,6 +153,18 @@ const invoiceQuerySchema = z.object({
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(300) });
 const codeSchema = z.object({ code: z.string().regex(/^\d{6}$/) });
 const ssidIdSchema = z.string().min(1).max(128).regex(/^[\w-]+$/);
+const cashAmount = z.string().regex(/^(0|[1-9]\d{0,14})$/).transform((value) => BigInt(value));
+const voucherSaleSchema = z.object({
+  amountTzs: cashAmount.refine((value) => value > 0n, "Enter the cash received."),
+  siteId: uuidSchema.optional(),
+});
+const bindingSchema = z.object({
+  siteId: uuidSchema,
+  packageId: uuidSchema,
+  requestId: uuidSchema,
+  clientMac: z.string().min(1).max(32),
+  amountTzs: cashAmount,
+});
 
 function beneficiary(actor: RequestActor): Beneficiary {
   return { type: "RESELLER", id: requireResellerId(actor), userId: actor.id };
@@ -607,6 +623,16 @@ export class ResellerController {
     return listVouchers(requireResellerId(a), id(groupId));
   }
 
+  @Post("voucher-groups/:id/vouchers/:voucherId/sale")
+  voucherSale(@CurrentUser() a: RequestActor, @Param("id") groupId: string, @Param("voucherId") voucherId: string, @Body() body: unknown) {
+    return recordVoucherSale(requireResellerId(a), a.id, id(groupId), id(voucherId), parse(voucherSaleSchema, body));
+  }
+
+  @Post("voucher-groups/:id/vouchers/:voucherId/void")
+  voucherVoid(@CurrentUser() a: RequestActor, @Param("id") groupId: string, @Param("voucherId") voucherId: string) {
+    return voidVoucher(requireResellerId(a), a.id, id(groupId), id(voucherId));
+  }
+
   @Get("voucher-groups/:id/export.csv")
   async exportCsv(
     @CurrentUser() a: RequestActor,
@@ -636,6 +662,25 @@ export class ResellerController {
   }
 
   // ── Access grants / sessions ──
+  @Get("binding/clients")
+  bindingClients(@CurrentUser() a: RequestActor, @Query("siteId") siteId: string, @Query("page") page?: string, @Query("q") query?: string) {
+    const input = parse(z.object({
+      siteId: uuidSchema,
+      page: z.coerce.number().int().min(1).max(2_147_483_647).default(1),
+      q: z.string().trim().max(80).optional(),
+    }), { siteId, page, q: query });
+    return listBindingClients(requireResellerId(a), input.siteId, input.page, input.q);
+  }
+
+  @Post("binding")
+  async bindClient(@CurrentUser() a: RequestActor, @Body() body: unknown) {
+    const resellerId = requireResellerId(a);
+    await enforceRateLimit("reseller-binding", resellerId, 60, 60);
+    const grant = await bindWifiClient(resellerId, a.id, parse(bindingSchema, body));
+    kickOutbox();
+    return grant;
+  }
+
   @Get("grants")
   async grants(
     @CurrentUser() a: RequestActor,
@@ -698,6 +743,12 @@ export class ResellerController {
   }
 
   // ── Sales ──
+  @Get("sales-channels")
+  async salesChannels(@CurrentUser() a: RequestActor, @Query("siteId") siteId?: string) {
+    const resellerId = requireResellerId(a);
+    return resellerSalesChannels(resellerId, await optionalSiteId(resellerId, siteId));
+  }
+
   @Get("orders")
   async orders(
     @CurrentUser() a: RequestActor,

@@ -32,11 +32,11 @@ export async function listVoucherGroups(resellerId: string, siteId?: string) {
   });
   if (groups.length === 0) return [];
   const voucherScope = { resellerId, groupId: { in: groups.map((group) => group.id) } };
-  const [plan, counts, inUseRows] = await Promise.all([
+  const [plan, counts, inUseRows, creators, sales] = await Promise.all([
     resolvedPlanFor(resellerId),
     prisma.voucher.groupBy({
       by: ["groupId", "state"],
-      where: { ...voucherScope, state: { not: "DELETED" } },
+      where: voucherScope,
       _count: true,
     }),
     // Redeemed + grant still live = "in use"; redeemed after grant ends = "used".
@@ -49,8 +49,22 @@ export async function listVoucherGroups(resellerId: string, siteId?: string) {
       },
       _count: true,
     }),
+    prisma.auditEvent.findMany({
+      where: {
+        resellerId, action: "voucher_group.created", targetType: "VoucherGroup",
+        targetId: { in: groups.map((group) => group.id) },
+      },
+      select: { targetId: true, actor: { select: { name: true } } },
+    }),
+    prisma.voucher.groupBy({
+      by: ["groupId"],
+      where: { ...voucherScope, soldAt: { not: null }, saleSiteId: siteId },
+      _count: true,
+    }),
   ]);
   const inUseByGroup = new Map(inUseRows.map((row) => [row.groupId, row._count]));
+  const creatorByGroup = new Map(creators.map((event) => [event.targetId, event.actor?.name ?? null]));
+  const salesByGroup = new Map(sales.map((row) => [row.groupId, row._count]));
   return groups.map(({ reseller, packageRevision: { package: wifiPackage, ...packageRevision }, ...g }) => {
     const assignments = wifiPackage.assignments;
     const site = assignments.length === 1 ? assignments[0]?.site : undefined;
@@ -63,10 +77,12 @@ export async function listVoucherGroups(resellerId: string, siteId?: string) {
     const unused = byState.UNUSED ?? 0;
     const redeemed = byState.REDEEMED ?? 0;
     const inUse = inUseByGroup.get(g.id) ?? 0;
-    const used = Math.max(0, redeemed - inUse) + (byState.REVOKED ?? 0) + (byState.EXPIRED ?? 0);
+    const used = Math.max(0, redeemed - inUse) + (byState.EXPIRED ?? 0);
     return {
       ...g,
       packageRevision,
+      resellerName: reseller.businessName,
+      createdByName: creatorByGroup.get(g.id) ?? null,
       branding: {
         name: site?.portalTitle?.trim() || site?.name.trim() || reseller.businessName.trim() || "Advo WiFi",
         logoUrl,
@@ -76,6 +92,9 @@ export async function listVoucherGroups(resellerId: string, siteId?: string) {
         UNUSED: unused,
         IN_USE: inUse,
         USED: used,
+        SOLD: salesByGroup.get(g.id) ?? 0,
+        GENERATED: Object.values(byState).reduce((sum, count) => sum + count, 0),
+        VOID: (byState.REVOKED ?? 0) + (byState.DELETED ?? 0),
       },
     };
   });
@@ -163,8 +182,64 @@ export async function listVouchers(resellerId: string, groupId: string) {
     code: decryptSecret(v.codeEnc),
     state: v.state,
     redeemedAt: v.redeemedAt,
+    soldAt: v.soldAt,
+    saleAmountTzs: v.saleAmountTzs,
     grant: v.grant,
   }));
+}
+
+export async function recordVoucherSale(
+  resellerId: string,
+  actorUserId: string,
+  groupId: string,
+  voucherId: string,
+  input: { amountTzs: bigint; siteId?: string },
+) {
+  return prisma.$transaction(async (tx) => {
+    const voucher = await tx.voucher.findFirst({
+      where: { id: voucherId, resellerId, groupId },
+      include: { group: { include: { packageRevision: { select: { packageId: true } } } } },
+    });
+    if (!voucher) tenantDenied("Voucher not found");
+    if (voucher.soldAt) {
+      if (voucher.saleAmountTzs === input.amountTzs && voucher.saleSiteId === (input.siteId ?? null)) return { ok: true };
+      conflict("A sale has already been recorded for this voucher.");
+    }
+    if (input.siteId && !(await tx.packageSiteAssignment.findFirst({
+      where: { siteId: input.siteId, resellerId, packageId: voucher.group.packageRevision.packageId, site: { archivedAt: null } },
+      select: { siteId: true },
+    }))) tenantDenied("This voucher package is not assigned to that site.");
+
+    const updated = await tx.voucher.updateMany({
+      where: { id: voucherId, soldAt: null, state: { in: ["UNUSED", "REDEEMED"] } },
+      data: { soldAt: new Date(), saleAmountTzs: input.amountTzs, saleSiteId: input.siteId ?? null },
+    });
+    if (updated.count === 0) {
+      const current = await tx.voucher.findUnique({ where: { id: voucherId }, select: { soldAt: true, saleAmountTzs: true, saleSiteId: true } });
+      if (current?.soldAt && current.saleAmountTzs === input.amountTzs && current.saleSiteId === (input.siteId ?? null)) return { ok: true };
+      conflict("This voucher is no longer available to record as sold.");
+    }
+    await audit(tx, {
+      actorUserId, resellerId, action: "voucher.sale_recorded", targetType: "Voucher", targetId: voucherId,
+      metadata: { amountTzs: input.amountTzs.toString(), siteId: input.siteId ?? null },
+    });
+    return { ok: true };
+  });
+}
+
+export async function voidVoucher(resellerId: string, actorUserId: string, groupId: string, voucherId: string) {
+  return prisma.$transaction(async (tx) => {
+    const voucher = await tx.voucher.findFirst({ where: { id: voucherId, groupId, resellerId } });
+    if (!voucher) tenantDenied("Voucher not found");
+    if (voucher.state === "REVOKED") return { ok: true };
+    const result = await tx.voucher.updateMany({
+      where: { id: voucher.id, state: "UNUSED", soldAt: null },
+      data: { state: "REVOKED" },
+    });
+    if (result.count === 0) conflict("Only unused vouchers without a recorded sale can be voided.");
+    await audit(tx, { actorUserId, resellerId, action: "voucher.voided", targetType: "Voucher", targetId: voucherId });
+    return { ok: true };
+  });
 }
 
 /** Leading = + - @ tab/CR are neutralised so spreadsheets do not evaluate cells as formulas. */
@@ -193,7 +268,7 @@ export async function exportVoucherGroupCsv(resellerId: string, actorUserId: str
 
 export async function deleteUnusedVouchers(resellerId: string, actorUserId: string, groupId: string) {
   await ownedGroup(resellerId, groupId);
-  const res = await prisma.voucher.updateMany({ where: { groupId, resellerId, state: "UNUSED" }, data: { state: "DELETED" } });
+  const res = await prisma.voucher.updateMany({ where: { groupId, resellerId, state: "UNUSED", soldAt: null }, data: { state: "DELETED" } });
   await prisma.$transaction((tx) =>
     audit(tx, { actorUserId, action: "voucher_group.unused_deleted", targetType: "VoucherGroup", targetId: groupId, resellerId, metadata: { count: res.count } }),
   );

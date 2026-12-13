@@ -71,7 +71,8 @@ function createHeading(pdf: jsPDF, value: string, size: number, width: number) {
 }
 
 export async function downloadVoucherPdf(group: VoucherGroup, vouchers: VoucherRow[]) {
-  if (vouchers.length === 0) throw new Error("There are no vouchers to download in this batch.");
+  const printable = vouchers.filter((voucher) => voucherLifecycle(voucher) !== "void");
+  if (printable.length === 0) throw new Error("There are no vouchers to download in this batch.");
 
   const details = voucherPresentation(group);
   const [{ jsPDF }, logo] = await Promise.all([
@@ -90,7 +91,7 @@ export async function downloadVoucherPdf(group: VoucherGroup, vouchers: VoucherR
   const drawBrand = createHeading(pdf, details.brand, 12, WIDTH - 26);
   const drawPackage = createHeading(pdf, details.packageName, 11, WIDTH - 14);
 
-  vouchers.forEach((voucher, index) => {
+  printable.forEach((voucher, index) => {
     const slot = index % PER_PAGE;
     if (slot === 0 && index > 0) pdf.addPage();
     const x = 9.5 + (slot % COLUMNS) * (WIDTH + GUTTER);
@@ -130,7 +131,6 @@ export async function downloadVoucherPdf(group: VoucherGroup, vouchers: VoucherR
     pdf.setLineDashPattern([], 0);
     pdf.setFont("helvetica", "normal").setFontSize(8).setTextColor(MUTED);
     pdf.text([details.devices, details.data].filter(Boolean).join("  ·  "), x + 7, y + 56);
-    if (details.speed) pdf.text(details.speed, x + 7, y + 60);
     if (life !== "unused") {
       pdf.setFont("helvetica", "bold").setTextColor(INK);
       pdf.text(VOUCHER_LIFECYCLE_LABELS[life], x + WIDTH - 7, y + 56, { align: "right" });

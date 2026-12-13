@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@advo/db";
 import { platformListingInputSchema } from "@advo/contracts";
 import {
@@ -36,7 +36,11 @@ import {
   deleteUnusedVouchers,
   exportVoucherGroupCsv,
   listVouchers,
+  recordVoucherSale,
+  voidVoucher,
 } from "./catalog/vouchers.service.js";
+import { bindWifiClient, listBindingClients } from "./access/binding.service.js";
+import { resellerSalesChannels } from "./reports/reports.service.js";
 import {
   assertCanSell,
   checkoutSubscription,
@@ -486,6 +490,53 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
       siteIds: [siteA],
     });
     packageA = pkg.id;
+  });
+
+  it("reports recorded voucher cash, voids unsold codes, and binds a verified client once", async () => {
+    const before = await resellerSalesChannels(A.resellerId, siteA);
+    const batch = await createVoucherGroup(A.resellerId, A.ownerUserId, {
+      name: "Counter cash sales", packageId: packageA, count: 2,
+    });
+    const [sold, unsold] = await listVouchers(A.resellerId, batch.id);
+    const sale = { amountTzs: 2_000n, siteId: siteA };
+    await expect(recordVoucherSale(B.resellerId, B.ownerUserId, batch.id, sold!.id, sale)).rejects.toThrow();
+    await recordVoucherSale(A.resellerId, A.ownerUserId, batch.id, sold!.id, sale);
+    await recordVoucherSale(A.resellerId, A.ownerUserId, batch.id, sold!.id, sale);
+    await expect(voidVoucher(A.resellerId, A.ownerUserId, batch.id, sold!.id)).rejects.toThrow(/without a recorded sale/);
+    await voidVoucher(A.resellerId, A.ownerUserId, batch.id, unsold!.id);
+    const afterSale = await resellerSalesChannels(A.resellerId, siteA);
+    expect(afterSale.voucher).toEqual({ amountTzs: before.voucher.amountTzs + 2_000n, count: before.voucher.count + 1 });
+    expect(afterSale.voucherStock.generated).toBe(before.voucherStock.generated + 2);
+    expect(afterSale.voucherStock.void).toBe(before.voucherStock.void + 1);
+    expect(afterSale.voucherStock.redeemed).toBe(before.voucherStock.redeemed);
+
+    const mac = "aa:bb:cc:00:29:55";
+    const controller = vi.spyOn(FakeOmadaAdapter.prototype, "listActiveWifiClients").mockResolvedValue({
+      total: 1,
+      clients: [{ mac, name: "Test phone", connected: true, apMac: "aa:bb:cc:00:00:01", radioId: "0", ssidName: "Cafe Guest" }],
+    });
+    try {
+      await expect(listBindingClients(B.resellerId, siteA, 1)).rejects.toThrow();
+      expect((await listBindingClients(A.resellerId, siteA, 1)).clients).toMatchObject([{ mac, bindable: true }]);
+      const input = {
+        siteId: siteA, clientMac: mac, packageId: packageA, amountTzs: 3_000n,
+        requestId: "e70e7411-7d3d-464a-bba6-10627dc2b235",
+      };
+      const grant = await bindWifiClient(A.resellerId, A.ownerUserId, input);
+      expect(grant.state).toBe("PENDING_ACTIVATION");
+      await expect(bindWifiClient(A.resellerId, A.ownerUserId, input)).resolves.toEqual(grant);
+      expect((await resellerSalesChannels(A.resellerId, siteA)).binding).toEqual(before.binding);
+      await drainAll();
+      expect((await listBindingClients(A.resellerId, siteA, 1)).clients).toMatchObject([
+        { mac, bindable: false, access: { id: grant.id, state: "ACTIVE", source: "binding" } },
+      ]);
+      expect((await resellerSalesChannels(A.resellerId, siteA)).binding)
+        .toEqual({ amountTzs: before.binding.amountTzs + 3_000n, count: before.binding.count + 1 });
+      await expect(bindWifiClient(A.resellerId, A.ownerUserId, { ...input, requestId: "ab625045-fec6-4c92-b7b3-fc9aac1cefb7" }))
+        .rejects.toThrow(/already has an active/);
+    } finally {
+      controller.mockRestore();
+    }
   });
 
   it("persists the captive portal design (title, message and theme) on the site", async () => {
