@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card, Modal, useOverlayState } from "@heroui/react";
 import { StatusChip, statusTone } from "@advo/ui";
@@ -86,12 +86,26 @@ export function ResellerSitesScreen() {
   const { t } = useI18n();
   const { siteId: scopedSiteId, businessName, reloadSites: reloadSiteOptions } = useSiteScope();
   const sites = useResource<SiteRow[]>("/reseller/sites");
+  const { reload: refreshSiteList } = sites;
+  const hasSetupInProgress = sites.data?.some((site) => site.state === "REQUESTED" || site.state === "PROVISIONING") ?? false;
+
+  useEffect(() => {
+    if (!hasSetupInProgress) return;
+    let checks = 0;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      void refreshSiteList();
+      if (++checks >= 10) window.clearInterval(timer);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [hasSetupInProgress, refreshSiteList]);
 
   async function reloadSites() {
     await Promise.all([sites.reload(), reloadSiteOptions()]);
   }
 
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [createdSiteName, setCreatedSiteName] = useState<string | null>(null);
   const [editingSite, setEditingSite] = useState<SiteRow | null>(null);
   const [deletingSite, setDeletingSite] = useState<SiteRow | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -99,7 +113,10 @@ export function ResellerSitesScreen() {
   const [filter, setFilter] = useState<"all" | "attention">("all");
 
   const createSite = useAction(async (form: HTMLFormElement) => {
-    await api.post("/reseller/sites", formValues(form));
+    const { site } = await api.post<{ site: Pick<SiteRow, "id" | "name"> }>("/reseller/sites", formValues(form));
+    setCreatedSiteName(site.name);
+    setQuery("");
+    setFilter("all");
     form.reset();
     setShowCreateForm(false);
   }, reloadSites);
@@ -165,6 +182,23 @@ export function ResellerSitesScreen() {
           </button>
         </div>
       </div>
+
+      {createdSiteName ? (
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-emerald-500/30 bg-advo-card px-4 py-3 text-sm text-advo-text">
+          <div className="flex min-w-0 items-start gap-2" role="status">
+            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+            <span className="break-words font-semibold">{t("reseller.sites.created", { name: createdSiteName })}</span>
+          </div>
+          <button
+            aria-label={t("common.close")}
+            className="shrink-0 rounded p-1 text-advo-muted hover:bg-advo-surface-soft"
+            onClick={() => setCreatedSiteName(null)}
+            type="button"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+      ) : null}
 
       {/* ── Rich KPI Metrics strip (4 tiles) ── */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
@@ -280,7 +314,7 @@ export function ResellerSitesScreen() {
           </div>
         </div>
 
-        <ResourceView resource={sites}>
+        <ResourceView resource={{ ...sites, loading: sites.loading && sites.data === undefined }}>
           {(rows) =>
             rows.length === 0 ? (
               <EmptyCard
@@ -508,7 +542,9 @@ function SiteCard({
               </p>
             </div>
           </div>
-          <StatusChip tone={statusTone(site.state)}>{siteStateLabel(t, site.state)}</StatusChip>
+          <StatusChip tone={site.state === "AWAITING_DEVICE" ? "success" : statusTone(site.state)}>
+            {siteStateLabel(t, site.state)}
+          </StatusChip>
         </div>
 
         {/* Mini stats grid: Controller & Devices */}
@@ -551,6 +587,12 @@ function SiteCard({
             {attention ? <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" /> : null}
             <span>{siteStateHelp(t, site.state)}</span>
           </p>
+        ) : null}
+        {site.state === "AWAITING_DEVICE" ? (
+          <Link className="inline-flex items-center gap-1.5 text-xs font-bold text-advo-blue hover:underline" href="/reseller/devices">
+            <Radio aria-hidden="true" className="size-3.5" />
+            {t("reseller.sites.action.devices")}
+          </Link>
         ) : null}
 
         {/* Portal slug pill with copy & open link */}
