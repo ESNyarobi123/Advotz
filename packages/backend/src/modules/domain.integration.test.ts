@@ -35,9 +35,8 @@ import {
   createVoucherGroup,
   deleteUnusedVouchers,
   exportVoucherGroupCsv,
+  listVoucherGroups,
   listVouchers,
-  recordVoucherSale,
-  voidVoucher,
 } from "./catalog/vouchers.service.js";
 import { bindWifiClient, listBindingClients } from "./access/binding.service.js";
 import { resellerSalesChannels } from "./reports/reports.service.js";
@@ -492,24 +491,8 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
     packageA = pkg.id;
   });
 
-  it("reports recorded voucher cash, voids unsold codes, and binds a verified client once", async () => {
+  it("binds a verified client once and reports the confirmed Binding sale", async () => {
     const before = await resellerSalesChannels(A.resellerId, siteA);
-    const batch = await createVoucherGroup(A.resellerId, A.ownerUserId, {
-      name: "Counter cash sales", packageId: packageA, count: 2,
-    });
-    const [sold, unsold] = await listVouchers(A.resellerId, batch.id);
-    const sale = { amountTzs: 2_000n, siteId: siteA };
-    await expect(recordVoucherSale(B.resellerId, B.ownerUserId, batch.id, sold!.id, sale)).rejects.toThrow();
-    await recordVoucherSale(A.resellerId, A.ownerUserId, batch.id, sold!.id, sale);
-    await recordVoucherSale(A.resellerId, A.ownerUserId, batch.id, sold!.id, sale);
-    await expect(voidVoucher(A.resellerId, A.ownerUserId, batch.id, sold!.id)).rejects.toThrow(/without a recorded sale/);
-    await voidVoucher(A.resellerId, A.ownerUserId, batch.id, unsold!.id);
-    const afterSale = await resellerSalesChannels(A.resellerId, siteA);
-    expect(afterSale.voucher).toEqual({ amountTzs: before.voucher.amountTzs + 2_000n, count: before.voucher.count + 1 });
-    expect(afterSale.voucherStock.generated).toBe(before.voucherStock.generated + 2);
-    expect(afterSale.voucherStock.void).toBe(before.voucherStock.void + 1);
-    expect(afterSale.voucherStock.redeemed).toBe(before.voucherStock.redeemed);
-
     const mac = "aa:bb:cc:00:29:55";
     const controller = vi.spyOn(FakeOmadaAdapter.prototype, "listActiveWifiClients").mockResolvedValue({
       total: 1,
@@ -1372,13 +1355,19 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
     ).toBe(1);
   });
 
-  it("voucher redemption creates exactly one grant; reuse joins the same grant", async () => {
+  it("counts each voucher once at first access, keeps it after expiry, and ignores unconfirmed sales", async () => {
+    const before = await resellerSalesChannels(A.resellerId, siteA);
     const group = await createVoucherGroup(A.resellerId, A.ownerUserId, {
       name: "Batch 1",
       packageId: packageA,
       count: 3,
     });
-    const [voucher] = await listVouchers(A.resellerId, group.id);
+    const [voucher, unused] = await listVouchers(A.resellerId, group.id);
+    // A historic manually recorded sale stays out of the report until the code is used.
+    await prisma.voucher.update({
+      where: { id: unused!.id },
+      data: { soldAt: new Date(), saleAmountTzs: 2_000n, saleSiteId: siteA },
+    });
     const ctx = await createPortalContext(
       slugA,
       {
@@ -1397,6 +1386,13 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
       IP,
     );
     expect(first.recoveryToken).toBeTruthy();
+    expect((await resellerSalesChannels(A.resellerId, siteA)).voucher).toEqual(before.voucher);
+    await activateGrant(first.recoveryToken);
+    await drainAll();
+    const counted = { amountTzs: before.voucher.amountTzs + PRICE, count: before.voucher.count + 1 };
+    expect((await resellerSalesChannels(A.resellerId, siteA)).voucher).toEqual(counted);
+    expect((await listVoucherGroups(A.resellerId, siteA)).find(({ id }) => id === group.id)?.counts.SOLD).toBe(1);
+    expect((await listVouchers(A.resellerId, group.id)).find(({ id }) => id === voucher!.id)?.grant?.confirmedAt).toBeInstanceOf(Date);
     const ctx2 = await createPortalContext(
       slugA,
       {
@@ -1418,6 +1414,15 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
     });
     expect(grants).toHaveLength(1);
     expect(grants[0]!.devices).toHaveLength(2);
+    expect((await resellerSalesChannels(A.resellerId, siteA)).voucher).toEqual(counted);
+    await prisma.accessGrant.update({
+      where: { id: grants[0]!.id },
+      data: { expiresAt: new Date(Date.now() - 1_000) },
+    });
+    await sweepGrants();
+    expect((await prisma.accessGrant.findUniqueOrThrow({ where: { id: grants[0]!.id } })).state).toBe("EXPIRED");
+    expect((await resellerSalesChannels(A.resellerId, siteA)).voucher).toEqual(counted);
+    expect((await listVoucherGroups(A.resellerId, siteA)).find(({ id }) => id === group.id)?.counts.SOLD).toBe(1);
   });
 
   it("a sale without settlement data stays pending until an audited Admin settle", async () => {

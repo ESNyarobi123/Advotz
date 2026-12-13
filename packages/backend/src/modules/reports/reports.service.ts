@@ -46,17 +46,23 @@ export async function resellerSalesChannels(resellerId: string, siteId?: string)
       },
       _count: true,
     }),
-    prisma.voucher.aggregate({
-      where: { resellerId, saleSiteId: siteId, soldAt: { not: null } },
-      _count: true, _sum: { saleAmountTzs: true },
-    }),
+    // A grant keeps its first confirmation and its original package revision after expiry.
+    prisma.$queryRaw<Array<{ count: bigint; amountTzs: string }>>`
+      SELECT COUNT(*) AS "count", COALESCE(SUM(p."priceTzs"), 0)::text AS "amountTzs"
+      FROM "AccessGrant" g
+      JOIN "PackageRevision" p ON p.id = g."packageRevisionId"
+      WHERE g."resellerId" = ${resellerId}::uuid
+        AND g."voucherId" IS NOT NULL
+        AND g."confirmedAt" IS NOT NULL
+        AND (${siteId ?? null}::uuid IS NULL OR g."siteId" = ${siteId ?? null}::uuid)
+    `,
     prisma.accessGrant.aggregate({
       where: { resellerId, siteId, bindingAmountTzs: { gt: 0n }, confirmedAt: { not: null } },
       _count: true, _sum: { bindingAmountTzs: true },
     }),
   ]);
   const byState = new Map(stock.map(({ state, _count }) => [state, _count]));
-  const voucher = { count: sales._count, amountTzs: sales._sum.saleAmountTzs ?? 0n };
+  const voucher = { count: Number(sales[0]!.count), amountTzs: BigInt(sales[0]!.amountTzs) };
   const binding = { count: bindings._count, amountTzs: bindings._sum.bindingAmountTzs ?? 0n };
   return {
     reseller, mobile, voucher, binding,

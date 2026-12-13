@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDateTime, formatDuration, formatTzs } from "@advo/api-client";
-import { Button, Card, Modal, useOverlayState } from "@heroui/react";
+import { Card } from "@heroui/react";
 import { Notice, StatusChip, statusTone } from "@advo/ui";
-import { Field, PageHero, ResourceView } from "@/features/common/components";
+import { PageHero, ResourceView } from "@/features/common/components";
 import { useSiteScope } from "@/features/resellers/site-scope";
 import { api, errorMessage } from "@/lib/api";
-import { formValues, useAction, useResource } from "@/lib/hooks";
+import { useResource } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
 import {
   ArrowLeft,
@@ -46,16 +46,14 @@ import {
 import { downloadVoucherPdf } from "./voucher-pdf";
 
 type FilterKey = "all" | VoucherLifecycle;
-type VoucherOperation = { type: "sale" | "void"; voucher: VoucherRow };
 
 export function ResellerVoucherGroupDetailScreen({ groupId }: { groupId: string }) {
   const router = useRouter();
-  const { scoped, siteId, site } = useSiteScope();
+  const { scoped } = useSiteScope();
   const { t } = useI18n();
   const groupsPath = scoped("/reseller/voucher-groups");
   const groups = useResource<VoucherGroup[]>(groupsPath);
   const vouchers = useResource<VoucherRow[]>(`/reseller/voucher-groups/${groupId}/vouchers`);
-  const [operation, setOperation] = useState<VoucherOperation | null>(null);
   const [filter, setFilter] = useState<FilterKey>("all");
   const [query, setQuery] = useState("");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -144,7 +142,7 @@ export function ResellerVoucherGroupDetailScreen({ groupId }: { groupId: string 
 
   async function deleteUnused() {
     if (!group) return;
-    if (!window.confirm("Void all unused codes without a recorded sale in this batch?")) return;
+    if (!window.confirm("Delete unused codes from this batch?")) return;
     setActionError(null);
     setBusy("delete");
     try {
@@ -367,7 +365,6 @@ export function ResellerVoucherGroupDetailScreen({ groupId }: { groupId: string 
                     details={details}
                     copied={copiedCode === voucher.code}
                     onCopy={() => void copyCode(voucher.code)}
-                    onAction={(type) => setOperation({ type, voucher })}
                   />
                 ))}
               </div>
@@ -375,17 +372,6 @@ export function ResellerVoucherGroupDetailScreen({ groupId }: { groupId: string 
           }
         </ResourceView>
       </section>
-      {operation ? <VoucherOperationDialog
-        operation={operation}
-        group={group}
-        siteId={siteId}
-        siteName={site?.name}
-        onClose={() => setOperation(null)}
-        onSaved={async () => {
-          setOperation(null);
-          await Promise.all([vouchers.reload(), groups.reload()]);
-        }}
-      /> : null}
     </div>
   );
 }
@@ -395,18 +381,14 @@ function VoucherCard({
   details,
   copied,
   onCopy,
-  onAction,
 }: {
   voucher: VoucherRow;
   details: ReturnType<typeof voucherPresentation>;
   copied: boolean;
   onCopy: () => void;
-  onAction: (type: VoucherOperation["type"]) => void;
 }) {
   const { t } = useI18n();
   const life = voucherLifecycle(voucher);
-  const canRecord = !voucher.soldAt && ["UNUSED", "REDEEMED"].includes(voucher.state);
-  const canVoid = !voucher.soldAt && voucher.state === "UNUSED";
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
   const logo = failedLogo === details.logoUrl ? DEFAULT_VOUCHER_LOGO : details.logoUrl;
 
@@ -465,75 +447,11 @@ function VoucherCard({
         {[details.devices, details.data].filter(Boolean).join(" · ")}
         {details.speed ? <p>{details.speed}</p> : null}
         {voucher.grant?.expiresAt ? <p>Expires {formatDateTime(voucher.grant.expiresAt)}</p> : null}
-        {voucher.soldAt ? <p className="font-semibold text-emerald-600">{t("reseller.voucherSales.soldFor", { amount: formatTzs(voucher.saleAmountTzs) })}</p> : null}
-        {canRecord || canVoid ? (
-          <div className="mt-2 flex flex-wrap gap-2">
-            {canRecord ? <Button variant="outline" size="sm" onPress={() => onAction("sale")}>{t("reseller.voucherSales.record")}</Button> : null}
-            {canVoid ? <Button variant="ghost" size="sm" onPress={() => onAction("void")}>{t("reseller.salesChannels.void")}</Button> : null}
-          </div>
+        {voucher.grant?.confirmedAt ? (
+          <p className="font-semibold text-emerald-600">{t("reseller.voucherSales.countedFor", { amount: details.price })}</p>
         ) : null}
       </div>
     </article>
-  );
-}
-
-function VoucherOperationDialog({ operation, group, siteId, siteName, onClose, onSaved }: {
-  operation: VoucherOperation;
-  group: VoucherGroup;
-  siteId: string | null;
-  siteName?: string;
-  onClose: () => void;
-  onSaved: () => Promise<void>;
-}) {
-  const { t } = useI18n();
-  const selling = operation.type === "sale";
-  const action = useAction(async (form?: HTMLFormElement) => {
-    const path = `/reseller/voucher-groups/${group.id}/vouchers/${operation.voucher.id}`;
-    if (selling && form) {
-      const { amountTzs } = formValues(form);
-      await api.post(`${path}/sale`, { amountTzs, siteId: siteId ?? undefined });
-    } else if (!selling) await api.post(`${path}/void`);
-  }, onSaved);
-  const overlay = useOverlayState({ isOpen: true, onOpenChange: (open) => {
-    if (!open && !action.pending) onClose();
-  } });
-  return (
-    <Modal.Root state={overlay}>
-      <Modal.Backdrop isDismissable={!action.pending} isKeyboardDismissDisabled={action.pending}>
-        <Modal.Container size="sm">
-          <Modal.Dialog>
-            <Modal.Header>
-              <Modal.Heading>{t(selling ? "reseller.voucherSales.record" : "reseller.voucherSales.voidTitle")}</Modal.Heading>
-              <p className="text-sm text-advo-muted">{formatVoucherDisplay(operation.voucher.code)} · {group.packageRevision.name}</p>
-            </Modal.Header>
-            <Modal.Body>
-              <form className="space-y-3" onSubmit={(event) => {
-                event.preventDefault();
-                void action.run(event.currentTarget);
-              }}>
-                {action.error ? <Notice tone="danger">{action.error}</Notice> : null}
-                <p className="text-xs text-advo-muted">
-                  {selling
-                    ? siteName ? t("reseller.voucherSales.cashSite", { site: siteName }) : t("reseller.voucherSales.cashUnscoped")
-                    : t("reseller.voucherSales.voidBody")}
-                </p>
-                {selling ? <Field
-                  label={t("reseller.binding.cash")} name="amountTzs" inputMode="numeric"
-                  pattern="[1-9][0-9]{0,14}" defaultValue={BigInt(group.packageRevision.priceTzs) > 0n ? group.packageRevision.priceTzs : ""} required
-                /> : null}
-                <div className="flex justify-end gap-2">
-                  <Button autoFocus={!selling} variant="outline" type="button" onPress={onClose} isDisabled={action.pending}>{t("common.cancel")}</Button>
-                  <Button variant={selling ? "primary" : "danger"} type="submit" isDisabled={action.pending}>
-                    {t(action.pending ? "common.loading" : selling ? "reseller.voucherSales.confirmSale" : "reseller.voucherSales.confirmVoid")}
-                  </Button>
-                </div>
-              </form>
-            </Modal.Body>
-            <Modal.CloseTrigger aria-label={t("common.close")} isDisabled={action.pending} />
-          </Modal.Dialog>
-        </Modal.Container>
-      </Modal.Backdrop>
-    </Modal.Root>
   );
 }
 

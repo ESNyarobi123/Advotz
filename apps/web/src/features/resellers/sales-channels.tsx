@@ -41,7 +41,6 @@ export function SalesChannelsPanel({ sales, vouchersOnly = false, links = false 
   const stock = [
     [t("reseller.salesChannels.generated"), sales.voucherStock.generated],
     [t("reseller.salesChannels.sold"), sales.voucher.count],
-    [t("reseller.salesChannels.redeemed"), sales.voucherStock.redeemed],
     [t("reseller.salesChannels.unused"), sales.voucherStock.unused],
     [t("reseller.salesChannels.void"), sales.voucherStock.void],
     [t("reseller.salesChannels.expired"), sales.voucherStock.expired],
@@ -73,7 +72,7 @@ export function SalesChannelsPanel({ sales, vouchersOnly = false, links = false 
           ))}
         </div>
       ) : null}
-      <dl className="grid grid-cols-2 gap-3 border-t border-advo-border pt-3 sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-3 border-t border-advo-border pt-3 sm:grid-cols-3 lg:grid-cols-5">
         {stock.map(([label, count]) => (
           <div key={label}>
             <dt className="text-xs text-advo-muted">{label}</dt>

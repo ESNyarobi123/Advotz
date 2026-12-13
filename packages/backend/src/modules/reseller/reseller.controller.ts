@@ -72,9 +72,7 @@ import {
   exportVoucherGroupCsv,
   listVoucherGroups,
   listVouchers,
-  recordVoucherSale,
   renameVoucherGroup,
-  voidVoucher,
 } from "../catalog/vouchers.service.js";
 import { accountHistory, walletSummary } from "../ledger/ledger.service.js";
 import {
@@ -154,10 +152,6 @@ const reasonSchema = z.object({ reason: z.string().trim().min(3).max(300) });
 const codeSchema = z.object({ code: z.string().regex(/^\d{6}$/) });
 const ssidIdSchema = z.string().min(1).max(128).regex(/^[\w-]+$/);
 const cashAmount = z.string().regex(/^(0|[1-9]\d{0,14})$/).transform((value) => BigInt(value));
-const voucherSaleSchema = z.object({
-  amountTzs: cashAmount.refine((value) => value > 0n, "Enter the cash received."),
-  siteId: uuidSchema.optional(),
-});
 const bindingSchema = z.object({
   siteId: uuidSchema,
   packageId: uuidSchema,
@@ -621,16 +615,6 @@ export class ResellerController {
   @Get("voucher-groups/:id/vouchers")
   vouchers(@CurrentUser() a: RequestActor, @Param("id") groupId: string) {
     return listVouchers(requireResellerId(a), id(groupId));
-  }
-
-  @Post("voucher-groups/:id/vouchers/:voucherId/sale")
-  voucherSale(@CurrentUser() a: RequestActor, @Param("id") groupId: string, @Param("voucherId") voucherId: string, @Body() body: unknown) {
-    return recordVoucherSale(requireResellerId(a), a.id, id(groupId), id(voucherId), parse(voucherSaleSchema, body));
-  }
-
-  @Post("voucher-groups/:id/vouchers/:voucherId/void")
-  voucherVoid(@CurrentUser() a: RequestActor, @Param("id") groupId: string, @Param("voucherId") voucherId: string) {
-    return voidVoucher(requireResellerId(a), a.id, id(groupId), id(voucherId));
   }
 
   @Get("voucher-groups/:id/export.csv")

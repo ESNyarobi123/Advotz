@@ -29,9 +29,7 @@ export type VoucherRow = {
   code: string;
   state: string;
   redeemedAt: string | null;
-  soldAt?: string | null;
-  saleAmountTzs?: string | null;
-  grant: { state: string; expiresAt: string | null } | null;
+  grant: { state: string; expiresAt: string | null; confirmedAt?: string | null } | null;
 };
 
 /** Guest-facing lifecycle for filters and chips. */

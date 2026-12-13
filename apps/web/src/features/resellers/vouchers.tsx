@@ -89,7 +89,7 @@ export function ResellerVouchersScreen() {
   }
 
   async function deleteUnused(g: VoucherGroup) {
-    if (!window.confirm("Void all unused codes without a recorded sale in this batch?")) return;
+    if (!window.confirm("Delete unused codes from this batch?")) return;
     await api.post(`/reseller/voucher-groups/${g.id}/delete-unused`);
     setRefreshSales((value) => value + 1);
     await groups.reload();
@@ -374,7 +374,9 @@ function VoucherBatchRow({
   const { brand } = voucherPresentation(group);
   const { t } = useI18n();
   const total = unused + inUse + used;
-  const soldPct = total > 0 ? Math.round(((inUse + used) / total) * 100) : 0;
+  const confirmed = group.counts.SOLD ?? 0;
+  const generated = group.counts.GENERATED ?? total;
+  const confirmedPct = generated > 0 ? Math.round((confirmed / generated) * 100) : 0;
 
   return (
     <Card className="overflow-hidden p-0 transition-shadow hover:shadow-advo-lift">
@@ -417,21 +419,21 @@ function VoucherBatchRow({
               <FactChip icon={CheckCircle2} label="Unused" value={`${unused} unused`} tone="emerald" />
               <FactChip icon={Sparkles} label="In use" value={`${inUse} in use`} tone="amber" />
               <FactChip icon={Ticket} label="Used" value={`${used} used`} />
-              <FactChip icon={Ticket} label={t("reseller.salesChannels.generated")} value={`${group.counts.GENERATED ?? total} · ${t("reseller.salesChannels.generated")}`} />
-              <FactChip icon={CheckCircle2} label={t("reseller.salesChannels.sold")} value={`${group.counts.SOLD ?? 0} · ${t("reseller.salesChannels.sold")}`} tone="emerald" />
+              <FactChip icon={Ticket} label={t("reseller.salesChannels.generated")} value={`${generated} · ${t("reseller.salesChannels.generated")}`} />
+              <FactChip icon={CheckCircle2} label={t("reseller.salesChannels.sold")} value={`${confirmed} · ${t("reseller.salesChannels.sold")}`} tone="emerald" />
               <FactChip icon={Trash2} label={t("reseller.salesChannels.void")} value={`${group.counts.VOID ?? 0} · ${t("reseller.salesChannels.void")}`} />
-              {total > 0 ? (
+              {generated > 0 ? (
                 <span
                   className="inline-flex min-w-[7rem] flex-1 items-center gap-2 rounded-lg border border-advo-border/70 bg-advo-page px-2 py-1 sm:max-w-[12rem] sm:flex-none"
-                  title={`${inUse + used} of ${total} sold`}
+                  title={`${confirmed} / ${generated} · ${t("reseller.salesChannels.sold")}`}
                 >
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
                     <span
                       className="block h-full rounded-full bg-gradient-to-r from-advo-blue to-advo-gold"
-                      style={{ width: `${soldPct}%` }}
+                      style={{ width: `${confirmedPct}%` }}
                     />
                   </span>
-                  <span className="text-[10px] font-bold text-advo-muted tabular-nums">{soldPct}%</span>
+                  <span className="text-[10px] font-bold text-advo-muted tabular-nums">{confirmedPct}%</span>
                 </span>
               ) : null}
             </dl>
