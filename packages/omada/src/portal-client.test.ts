@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ClientAuthorizationInput } from "./controller-adapter.js";
 import { ControllerError } from "./errors.js";
 import { OmadaPortalClient } from "./portal-client.js";
@@ -8,7 +8,7 @@ const DENIED =
   "Failed to log in to the controller because you have no permission of any site.";
 
 const input: ClientAuthorizationInput = {
-  clientMac: "aa:bb:cc:dd:ee:ff",
+  remoteSiteId: "site-1",
   target: {
     kind: "eap",
     clientMac: "aa:bb:cc:dd:ee:ff",
@@ -20,9 +20,9 @@ const input: ClientAuthorizationInput = {
   remainingMs: 60_000,
 };
 
-function portalClient(login: TransportResponse): OmadaPortalClient {
+function portalClient(reply: TransportResponse | ControllerTransport["request"]): OmadaPortalClient {
   const transport = {
-    request: async () => login,
+    request: typeof reply === "function" ? reply : async () => reply,
   } as unknown as ControllerTransport;
   return new OmadaPortalClient({
     transport,
@@ -69,5 +69,61 @@ describe("hotspot operator login", () => {
       body: { errorCode: 0, result: { token: "csrf-token" } },
     });
     await expect(client.probe()).resolves.toEqual({ ok: true });
+  });
+});
+
+describe("hotspot authorization session refresh", () => {
+  const expired = { status: 200, headers: {}, body: { errorCode: -1200 } };
+  const accepted = { status: 200, headers: {}, body: { errorCode: 0 } };
+
+  function sessionReply(token: string): TransportResponse {
+    return {
+      status: 200,
+      headers: { "set-cookie": [`TPOMADA_SESSIONID=${token}`] },
+      body: { errorCode: 0, result: { token } },
+    };
+  }
+
+  it.each([accepted, expired])("resends the unchanged authorization only once with a fresh session ($body.errorCode)", async (reply) => {
+    const request = vi.fn<ControllerTransport["request"]>()
+      .mockResolvedValueOnce(sessionReply("old"))
+      .mockResolvedValueOnce(expired)
+      .mockResolvedValueOnce(sessionReply("new"))
+      .mockResolvedValueOnce(reply);
+    await expect(portalClient(request).authorize(input)).resolves.toMatchObject({
+      accepted: reply.body.errorCode === 0,
+      vendorErrorCode: reply.body.errorCode,
+      submittedExpiresAtMs: input.expiresAtMs,
+    });
+    expect(request).toHaveBeenCalledTimes(4);
+    const first = request.mock.calls[1]![2]!;
+    const retry = request.mock.calls[3]![2]!;
+    expect(retry.body).toEqual(first.body);
+    expect(first.headers).toEqual({ Cookie: "TPOMADA_SESSIONID=old", "Csrf-Token": "old" });
+    expect(retry.headers).toEqual({ Cookie: "TPOMADA_SESSIONID=new", "Csrf-Token": "new" });
+  });
+
+  it("reuses the new session when a concurrent response rejects the previous session", async () => {
+    let releaseLateResponse!: (response: TransportResponse) => void;
+    const lateResponse = new Promise<TransportResponse>((resolve) => { releaseLateResponse = resolve; });
+    let markLateRequestSent!: () => void;
+    const lateRequestSent = new Promise<void>((resolve) => { markLateRequestSent = resolve; });
+    const request = vi.fn<ControllerTransport["request"]>()
+      .mockResolvedValueOnce(sessionReply("old"))
+      .mockImplementationOnce(async () => {
+        markLateRequestSent();
+        return lateResponse;
+      })
+      .mockResolvedValueOnce(expired)
+      .mockResolvedValueOnce(sessionReply("new"))
+      .mockResolvedValueOnce(accepted)
+      .mockResolvedValueOnce(accepted);
+    const client = portalClient(request);
+    const first = client.authorize(input);
+    await lateRequestSent;
+    await expect(client.authorize(input)).resolves.toMatchObject({ accepted: true });
+    releaseLateResponse(expired);
+    await expect(first).resolves.toMatchObject({ accepted: true });
+    expect(request.mock.calls.filter(([, path]) => path.endsWith("/login"))).toHaveLength(2);
   });
 });

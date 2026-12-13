@@ -54,18 +54,17 @@ export class OmadaPortalClient {
     return { cookie, csrfToken: body.result.token, obtainedAt: Date.now() };
   }
 
-  private async ensureSession(forceRefresh = false): Promise<PortalSession> {
-    if (this.session && !forceRefresh) return this.session;
-    if (!this.refreshing) {
-      this.refreshing = this.login()
-        .then((s) => {
-          this.session = s;
-          return s;
-        })
-        .finally(() => {
-          this.refreshing = null;
-        });
-    }
+  private async ensureSession(rejectedSession?: PortalSession): Promise<PortalSession> {
+    if (this.refreshing) return this.refreshing;
+    if (this.session && this.session !== rejectedSession) return this.session;
+    this.refreshing = this.login()
+      .then((session) => {
+        this.session = session;
+        return session;
+      })
+      .finally(() => {
+        this.refreshing = null;
+      });
     return this.refreshing;
   }
 
@@ -78,7 +77,7 @@ export class OmadaPortalClient {
    */
   async probe(): Promise<{ ok: true } | { ok: false; detail: string }> {
     try {
-      await this.ensureSession(true);
+      await this.ensureSession(this.session ?? undefined);
       return { ok: true };
     } catch (err) {
       return { ok: false, detail: err instanceof Error ? err.message : String(err) };
@@ -93,9 +92,12 @@ export class OmadaPortalClient {
         headers: { Cookie: session.cookie, "Csrf-Token": session.csrfToken },
       });
 
-    let res = await attempt(await this.ensureSession());
-    if (res.status === 401 || res.status === 403 || res.status === 302) {
-      res = await attempt(await this.ensureSession(true));
+    const session = await this.ensureSession();
+    let res = await attempt(session);
+    const errorCode = (res.body as { errorCode?: number } | null)?.errorCode;
+    // Omada can report a logged-out hotspot session in an HTTP 200 response.
+    if (res.status === 401 || res.status === 403 || res.status === 302 || errorCode === -1200) {
+      res = await attempt(await this.ensureSession(session));
     }
     const parsed = res.body as { errorCode?: number; msg?: string } | null;
     const sanitized = { httpStatus: res.status, errorCode: parsed?.errorCode, msg: parsed?.msg };
