@@ -123,7 +123,7 @@ export function PaymentModal({
       open
       system
       theme={theme}
-      title={t("portal.payTitle")}
+      title={t(pkg.isTrial ? "portal.trial.start" : "portal.payTitle")}
     >
       <form className="space-y-3" onSubmit={submit}>
         <div
@@ -139,7 +139,7 @@ export function PaymentModal({
                 className="text-[10px] font-bold uppercase tracking-[0.1em]"
                 style={{ color: "var(--advo-muted)" }}
               >
-                {t("portal.youAreBuying")}
+                {t(pkg.isTrial ? "portal.trial.badge" : "portal.youAreBuying")}
               </p>
               <p
                 className="truncate text-base font-black leading-tight"
@@ -152,7 +152,7 @@ export function PaymentModal({
               className="shrink-0 text-lg font-black tabular-nums"
               style={{ color: "var(--advo-orange)" }}
             >
-              {formatTzs(pkg.priceTzs)}
+              {pkg.isTrial ? t("portal.trial.free") : formatTzs(pkg.priceTzs)}
             </strong>
           </div>
           {summary.length > 0 ? (
@@ -167,66 +167,72 @@ export function PaymentModal({
           ) : null}
         </div>
 
-        <FieldInput
-          autoComplete="tel"
-          autoFocus
-          id="pay-phone"
-          inputMode="tel"
-          label={t("mobileMoneyNumber")}
-          name="phone"
-          onChange={(event) => setPhone(event.target.value)}
-          placeholder="07XX XXX XXX"
-          required
-          value={phone}
-        />
+        {pkg.isTrial ? (
+          <p className="text-xs text-[var(--advo-muted)]">{t("portal.trial.hint")}</p>
+        ) : (
+          <>
+            <FieldInput
+              autoComplete="tel"
+              autoFocus
+              id="pay-phone"
+              inputMode="tel"
+              label={t("mobileMoneyNumber")}
+              name="phone"
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="07XX XXX XXX"
+              required
+              value={phone}
+            />
 
-        {/* The wallets we accept, listed as a fact rather than a choice.
-            The provider resolves the operator from the number itself, so letting
-            the guest pick a network here would only invent a way to get it
-            wrong. Showing all four answers the question they do have — "can I
-            pay with my line?" — without asking them anything. */}
-        <div
-          className="rounded-xl border p-2.5"
-          style={{
-            borderColor: "color-mix(in srgb, var(--advo-border) 80%, transparent)",
-            background: "var(--advo-card)",
-          }}
-        >
-          <p
-            className="text-[10px] font-bold uppercase tracking-[0.1em]"
-            style={{ color: "var(--advo-muted)" }}
-          >
-            {t("portal.acceptedNetworks")}
-          </p>
-          <ul className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            {MONEY_OPTIONS.map((option) => (
-              <li
-                className="inline-flex items-center gap-1.5 rounded-full border px-2 py-1"
-                key={option.id}
-                style={{ borderColor: `color-mix(in srgb, ${option.tint} 30%, transparent)` }}
+            {/* The wallets we accept, listed as a fact rather than a choice.
+                The provider resolves the operator from the number itself, so letting
+                the guest pick a network here would only invent a way to get it
+                wrong. Showing all four answers the question they do have — "can I
+                pay with my line?" — without asking them anything. */}
+            <div
+              className="rounded-xl border p-2.5"
+              style={{
+                borderColor: "color-mix(in srgb, var(--advo-border) 80%, transparent)",
+                background: "var(--advo-card)",
+              }}
+            >
+              <p
+                className="text-[10px] font-bold uppercase tracking-[0.1em]"
+                style={{ color: "var(--advo-muted)" }}
               >
-                <span
-                  aria-hidden
-                  className="grid size-4 place-items-center rounded-full text-[8px] font-black text-white"
-                  style={{ background: option.tint }}
-                >
-                  {option.name.charAt(0)}
-                </span>
-                <span className="text-[11px] font-bold" style={{ color: "var(--advo-text)" }}>
-                  {option.name}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1.5 text-[11px] leading-snug" style={{ color: "var(--advo-muted)" }}>
-            {t("portal.anyNetworkNumber")}
-          </p>
-          {detected ? (
-            <p className="mt-1 text-[10px] font-semibold" style={{ color: "var(--advo-muted)" }}>
-              {t("portal.networkDetected", { network: t(detected.networkKey) })}
-            </p>
-          ) : null}
-        </div>
+                {t("portal.acceptedNetworks")}
+              </p>
+              <ul className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {MONEY_OPTIONS.map((option) => (
+                  <li
+                    className="inline-flex items-center gap-1.5 rounded-full border px-2 py-1"
+                    key={option.id}
+                    style={{ borderColor: `color-mix(in srgb, ${option.tint} 30%, transparent)` }}
+                  >
+                    <span
+                      aria-hidden
+                      className="grid size-4 place-items-center rounded-full text-[8px] font-black text-white"
+                      style={{ background: option.tint }}
+                    >
+                      {option.name.charAt(0)}
+                    </span>
+                    <span className="text-[11px] font-bold" style={{ color: "var(--advo-text)" }}>
+                      {option.name}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-[11px] leading-snug" style={{ color: "var(--advo-muted)" }}>
+                {t("portal.anyNetworkNumber")}
+              </p>
+              {detected ? (
+                <p className="mt-1 text-[10px] font-semibold" style={{ color: "var(--advo-muted)" }}>
+                  {t("portal.networkDetected", { network: t(detected.networkKey) })}
+                </p>
+              ) : null}
+            </div>
+          </>
+        )}
 
         {/* One notice, for the guest who is not on the WiFi yet and needs to know
             where to go. The reseller previewing their own portal gets nothing
@@ -244,7 +250,7 @@ export function PaymentModal({
           style={systemActionStyle}
           type="submit"
         >
-          {pending ? t("sending") : `${t("pay")} ${formatTzs(pkg.priceTzs)}`}
+          {pending ? t("sending") : pkg.isTrial ? t("portal.trial.start") : `${t("pay")} ${formatTzs(pkg.priceTzs)}`}
         </button>
 
         <button

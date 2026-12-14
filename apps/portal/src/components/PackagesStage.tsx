@@ -107,7 +107,9 @@ export function PackagesStage({
       id: pkg.packageId,
       name: pkg.name,
       duration: formatDuration(pkg.durationSeconds, locale),
-      price: formatTzs(pkg.priceTzs).replace(/^[^\d]*/, ""),
+      price: pkg.isTrial ? t("portal.trial.free") : formatTzs(pkg.priceTzs).replace(/^[^\d]*/, ""),
+      currency: pkg.isTrial ? "" : undefined,
+      trialBadge: pkg.isTrial ? t("portal.trial.badge") : undefined,
       // No measured speed means no speed line: "Up to —" reads as a defect.
       speed: pkg.downloadKbps ? formatSpeed(pkg.downloadKbps) : "",
       // The whole allowance line is composed here, in the guest's language,
@@ -164,7 +166,7 @@ export function PackagesStage({
               layout={cardLayout}
               onSelect={setPayingId}
               package={packageView(pkg)}
-              selectLabel={t("portal.selectPackage")}
+              selectLabel={t(pkg.isTrial ? "portal.trial.start" : "portal.selectPackage")}
               selected={pkg.packageId === payingId}
               style={previewAppearance?.cardStyle ?? pkg.cardStyle ?? packageCardStyle}
             />

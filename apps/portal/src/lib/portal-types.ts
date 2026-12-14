@@ -21,6 +21,7 @@ export type PortalPackage = {
   packageId: string;
   name: string;
   priceTzs: string;
+  isTrial?: boolean;
   durationSeconds: number;
   downloadKbps: number | null;
   uploadKbps: number | null;

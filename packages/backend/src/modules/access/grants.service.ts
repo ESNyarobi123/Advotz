@@ -20,6 +20,7 @@ export function packageSnapshot(rev: PackageRevision) {
     revision: rev.revision,
     name: rev.name,
     priceTzs: rev.priceTzs.toString(),
+    isTrial: rev.isTrial,
     durationSeconds: rev.durationSeconds,
     downloadKbps: rev.downloadKbps,
     uploadKbps: rev.uploadKbps,
@@ -326,11 +327,17 @@ async function confirmAuthorized(grantDeviceId: string, grantId: string, respons
 export async function joinGrant(grantId: string, ctx: PortalContext) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "AccessGrant" WHERE id = ${grantId}::uuid FOR UPDATE`;
-    const grant = await tx.accessGrant.findUniqueOrThrow({ where: { id: grantId } });
+    const grant = await tx.accessGrant.findUniqueOrThrow({
+      where: { id: grantId },
+      include: { packageRevision: { select: { isTrial: true } } },
+    });
     if (grant.siteId !== ctx.siteId) unprocessable("This access belongs to a different WiFi location", ErrorCode.FORBIDDEN);
     if (grant.state !== "ACTIVE" && grant.state !== "PENDING_ACTIVATION") conflict(`Access is ${grant.state.toLowerCase()}`);
     if (grant.expiresAt && grant.expiresAt <= new Date()) conflict("Access has expired");
     const existing = await tx.accessGrantDevice.findUnique({ where: { grantId_clientMac: { grantId, clientMac: ctx.clientMac } } });
+    if (grant.packageRevision.isTrial && !existing) {
+      conflict("This trial belongs to the device that started it", ErrorCode.DEVICE_LIMIT_REACHED);
+    }
     if (existing) {
       if (existing.authState === "AUTHORIZED" || existing.authState === "AUTHORIZING") return existing;
       if (existing.authState === "REVOKED" || existing.authState === "REVOKE_PENDING") conflict("This device was removed from the access");

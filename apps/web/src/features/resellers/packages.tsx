@@ -41,6 +41,7 @@ type Revision = {
   revision: number;
   name: string;
   priceTzs: string;
+  isTrial?: boolean;
   durationSeconds: number;
   downloadKbps: number | null;
   uploadKbps: number | null;
@@ -394,7 +395,7 @@ export function ResellerPackagesScreen() {
                     header: t("reseller.packages.col.price"),
                     render: (p) => (
                       <span className="font-semibold text-emerald-700">
-                        {formatTzs(p.currentRevision?.priceTzs)}
+                        {p.currentRevision?.isTrial ? <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">{t("portal.trial.badge")}</span> : formatTzs(p.currentRevision?.priceTzs)}
                       </span>
                     ),
                     className: "text-right",
@@ -588,7 +589,7 @@ function PackageDetailRow({
 
             <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span className="text-base font-extrabold tracking-tight text-advo-text">
-                {formatTzs(r?.priceTzs)}
+                {r?.isTrial ? <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">{t("portal.trial.badge")}</span> : formatTzs(r?.priceTzs)}
               </span>
               <span className="text-[11px] text-advo-muted">{t("reseller.packages.card.perVoucher")}</span>
             </div>

@@ -117,7 +117,7 @@ function allocateVoucherCodes(count: number): string[] {
 }
 
 export async function createVoucherGroup(resellerId: string, actorUserId: string, input: { name: string; packageId: string; count: number }) {
-  const pkg = await prisma.wifiPackage.findFirst({ where: { id: input.packageId, resellerId, status: "ACTIVE" } });
+  const pkg = await prisma.wifiPackage.findFirst({ where: { id: input.packageId, resellerId, status: "ACTIVE", currentRevision: { isTrial: false } } });
   if (!pkg?.currentRevisionId) tenantDenied("Package not found");
   const packageRevisionId = pkg.currentRevisionId;
   const ent = await currentEntitlements(resellerId);

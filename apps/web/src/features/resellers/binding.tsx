@@ -26,7 +26,7 @@ type ConnectedClient = {
 };
 
 type ConnectedPage = { clients: ConnectedClient[]; page: number; pageSize: number; total: number };
-type WifiPackage = { id: string; currentRevision: { name: string; priceTzs: string; durationSeconds: number } | null };
+type WifiPackage = { id: string; currentRevision: { name: string; isTrial?: boolean; priceTzs: string; durationSeconds: number } | null };
 type BindingGrant = { id: string; state: string; devices?: Array<{ authState: string; lastError: string | null }> };
 const grantFailed = new Set(["ACTIVATION_FAILED", "REVOKED", "EXPIRED", "QUOTA_EXHAUSTED"]);
 
@@ -173,7 +173,7 @@ function BindDialog({ client, siteId, onClose, onCreated }: {
   const overlay = useOverlayState({ isOpen: true, onOpenChange: (open) => {
     if (!open && !action.pending) onClose();
   } });
-  const packageOptions = (packages.data ?? []).flatMap(({ id, currentRevision }) => currentRevision ? [{
+  const packageOptions = (packages.data ?? []).flatMap(({ id, currentRevision }) => currentRevision && !currentRevision.isTrial ? [{
     value: id,
     label: `${currentRevision.name} · ${formatDuration(currentRevision.durationSeconds)} · ${formatTzs(currentRevision.priceTzs)}`,
   }] : []);

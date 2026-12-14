@@ -27,6 +27,7 @@ export type PackageRevisionDraft = {
   revision: number;
   name: string;
   priceTzs: string;
+  isTrial?: boolean;
   durationSeconds: number;
   downloadKbps: number | null;
   uploadKbps: number | null;
@@ -54,6 +55,7 @@ export type PackageQuotaType = "UNLIMITED" | "TOTAL";
 
 export type PackageDraft = {
   name: string;
+  isTrial: boolean;
   priceTzs: string;
   /** A standard duration in seconds, or `"custom"` to read `customMinutes`. */
   duration: number | "custom";
@@ -95,6 +97,7 @@ const SPEED_PRESETS = [2, 5, 10, 20] as const;
 export function emptyDraft(): PackageDraft {
   return {
     name: "",
+    isTrial: false,
     priceTzs: "",
     duration: 3600,
     customMinutes: "",
@@ -120,6 +123,7 @@ export function draftFromRevision(revision: PackageRevisionDraft | null, assigne
       : "UNLIMITED";
   return {
     name: revision.name,
+    isTrial: revision.isTrial ?? false,
     priceTzs: String(revision.priceTzs),
     // A duration outside the standard ladder is carried as custom minutes rather
     // than silently snapped to the nearest preset — the reseller chose it.
@@ -159,13 +163,14 @@ export function packageBodyFromDraft(draft: PackageDraft) {
   const capped = draft.quotaType !== "UNLIMITED";
   return {
     name: draft.name.trim(),
-    priceTzs: draft.priceTzs,
+    isTrial: draft.isTrial,
+    priceTzs: draft.isTrial ? "0" : draft.priceTzs,
     durationSeconds: durationSecondsOf(draft),
     downloadKbps: draft.downloadMbps && download > 0 ? Math.round(download * 1024) : undefined,
     uploadKbps: draft.uploadMbps && upload > 0 ? Math.round(upload * 1024) : undefined,
     quotaType: draft.quotaType,
     quotaBytes: capped && draft.quotaGb && gb > 0 ? String(Math.round(gb * 1024 ** 3)) : undefined,
-    maxDevices: draft.maxDevices,
+    maxDevices: draft.isTrial ? 1 : draft.maxDevices,
     siteIds: draft.siteIds,
   };
 }
@@ -199,9 +204,9 @@ export function draftBlocker(
   const named = draft.name.trim().length >= 2;
   const priced = Number.isFinite(price) && price > 0;
 
-  if (!named || !priced) return { key: "reseller.packages.form.summary.empty" };
-  if (!/^\d{1,15}$/.test(draft.priceTzs.trim())) return { key: "reseller.packages.form.invalidPrice" };
-  if (price < 500) return { key: "reseller.packages.form.belowMinimum" };
+  if (!named || (!draft.isTrial && !priced)) return { key: "reseller.packages.form.summary.empty" };
+  if (!draft.isTrial && !/^\d{1,15}$/.test(draft.priceTzs.trim())) return { key: "reseller.packages.form.invalidPrice" };
+  if (!draft.isTrial && price < 500) return { key: "reseller.packages.form.belowMinimum" };
   const duration = durationSecondsOf(draft);
   if (duration < 60) return { key: "reseller.packages.form.noDuration" };
   if (duration > 366 * 86400) return { key: "reseller.packages.form.durationTooLong" };
@@ -368,6 +373,20 @@ export function PackageFormDrawer({
                 title={t("reseller.packages.form.section.basics")}
                 hint={t("reseller.packages.form.section.basicsHint")}
               >
+                <div className="mb-4">
+                  <label className="block text-xs font-bold text-advo-text" htmlFor="wifi-package-type">
+                    {t("reseller.packages.form.type")}
+                  </label>
+                  <select
+                    className="mt-1 w-full rounded-xl border border-advo-border bg-white px-3 py-2 text-sm text-advo-text"
+                    id="wifi-package-type"
+                    onChange={(event) => patch({ isTrial: event.target.value === "trial" })}
+                    value={draft.isTrial ? "trial" : "paid"}
+                  >
+                    <option value="paid">{t("reseller.packages.form.paid")}</option>
+                    <option value="trial">{t("portal.trial.badge")}</option>
+                  </select>
+                </div>
                 <div className="grid gap-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                   <LabeledInput
                     autoFocus
@@ -376,21 +395,21 @@ export function PackageFormDrawer({
                     placeholder={t("reseller.packages.form.namePlaceholder")}
                     value={draft.name}
                   />
-                  <LabeledInput
+                  {!draft.isTrial ? <LabeledInput
                     label={t("reseller.packages.form.price")}
                     min={500}
                     onChange={(value) => patch({ priceTzs: value })}
                     placeholder="2000"
                     type="number"
                     value={draft.priceTzs}
-                  />
+                  /> : null}
                 </div>
                 <p
                   className={`mt-2 text-[11px] ${
-                    priceValid && price < 500 ? "font-bold text-[var(--advo-danger)]" : "text-advo-muted"
+                    !draft.isTrial && priceValid && price < 500 ? "font-bold text-[var(--advo-danger)]" : "text-advo-muted"
                   }`}
                 >
-                  {t("reseller.packages.form.priceHint")}
+                  {t(draft.isTrial ? "portal.trial.hint" : "reseller.packages.form.priceHint")}
                 </p>
               </Section>
 
@@ -533,19 +552,19 @@ export function PackageFormDrawer({
               >
                 <div className="flex items-center gap-3">
                   <StepperButton
-                    disabled={draft.maxDevices <= 1}
+                    disabled={draft.isTrial || draft.maxDevices <= 1}
                     label={t("reseller.packages.form.devices.decrease")}
                     onClick={() => patch({ maxDevices: Math.max(1, draft.maxDevices - 1) })}
                   >
                     <Minus className="size-4" />
                   </StepperButton>
                   <span className="min-w-[9.5rem] text-center text-sm font-bold text-advo-text">
-                    {draft.maxDevices === 1
+                    {(draft.isTrial || draft.maxDevices === 1)
                       ? t("reseller.packages.form.devices.one")
                       : t("reseller.packages.form.devices.many", { count: draft.maxDevices })}
                   </span>
                   <StepperButton
-                    disabled={draft.maxDevices >= 10}
+                    disabled={draft.isTrial || draft.maxDevices >= 10}
                     label={t("reseller.packages.form.devices.increase")}
                     onClick={() => patch({ maxDevices: Math.min(10, draft.maxDevices + 1) })}
                   >
@@ -654,10 +673,10 @@ export function PackageFormDrawer({
                     {blocker
                       ? t(blocker.key, blocker.vars)
                       : [
-                          formatTzs(draft.priceTzs),
+                          draft.isTrial ? t("portal.trial.badge") : formatTzs(draft.priceTzs),
                           formatDuration(seconds, locale),
                           capped ? `${draft.quotaGb} GB` : t("reseller.packages.card.unlimitedData"),
-                          draft.maxDevices === 1
+                          (draft.isTrial || draft.maxDevices === 1)
                             ? t("reseller.packages.form.devices.one")
                             : t("reseller.packages.form.devices.many", { count: draft.maxDevices }),
                         ].join(" · ")}

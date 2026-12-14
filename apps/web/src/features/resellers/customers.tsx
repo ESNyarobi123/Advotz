@@ -42,7 +42,7 @@ type Grant = {
   voucherId: string | null;
   bindingRequestId?: string | null;
   bindingClientName?: string | null;
-  packageSnapshot: { name?: string };
+  packageSnapshot: { name?: string; isTrial?: boolean };
   site: { name: string };
   devices: Array<{ id: string; clientMac: string; authState: string; lastError: string | null; attempts: number }>;
 };
@@ -344,7 +344,7 @@ function ClientDetailRow({
     ? t("nav.binding")
     : isPayment
       ? t("reseller.customers.source.mobilePayment")
-      : g.voucherId ? t("reseller.customers.source.voucher") : t("reseller.binding.unknownSource");
+      : g.voucherId ? t("reseller.customers.source.voucher") : g.packageSnapshot?.isTrial ? t("portal.trial.badge") : t("reseller.binding.unknownSource");
   const SourceIcon = isBinding ? Link2 : isPayment ? CreditCard : Ticket;
 
   const presenceStyle = {

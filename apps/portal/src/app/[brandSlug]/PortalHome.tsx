@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ApiError } from "@advo/api-client";
+import { ApiError, formatDateTime } from "@advo/api-client";
 import { Button } from "@heroui/react";
 import { Notice } from "@advo/ui";
 import { HomeBanner } from "@/components/HomeBanner";
@@ -114,10 +114,21 @@ export function PortalHome({
     // Belt and braces on the money path: the dialog's button is already disabled
     // in preview, but a form can also be submitted with the keyboard.
     if (preview || !contextToken || pending) return;
-    if (!idempotencyKey.current) idempotencyKey.current = newIdempotencyKey("po");
     setPending(true);
     setError(null);
     try {
+      const pkg = bootstrap?.packages.find((item) => item.packageId === packageId);
+      if (pkg?.isTrial) {
+        const trial = await portalApi.post<{ recoveryToken: string } | { recoveryToken: null; availableAt: string }>("/portal/trials", { contextToken, packageId });
+        if (trial.recoveryToken === null) {
+          setError(t("portal.trial.availableAt", { time: formatDateTime(trial.availableAt, locale === "sw" ? "sw-TZ" : "en-GB") }));
+          return;
+        }
+        localStorage.setItem(`advo:last-order:${slug}`, trial.recoveryToken);
+        router.push(`/${slug}/status?token=${encodeURIComponent(trial.recoveryToken)}`);
+        return;
+      }
+      if (!idempotencyKey.current) idempotencyKey.current = newIdempotencyKey("po");
       const res = await portalApi.post<{ orderToken: string }>("/portal/orders", {
         contextToken,
         packageId,
@@ -128,6 +139,7 @@ export function PortalHome({
       router.push(`/${slug}/payment/${res.orderToken}`);
     } catch (err) {
       if (err instanceof ApiError && err.code === "PORTAL_CONTEXT_EXPIRED") setError(t("contextExpired"));
+      else if (err instanceof ApiError && err.code === "WIFI_ACCESS_ALREADY_ACTIVE") setError(t("portal.trial.accessAlreadyActive"));
       else setError(err instanceof Error ? err.message : String(err));
       idempotencyKey.current = "";
     } finally {

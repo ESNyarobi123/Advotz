@@ -68,6 +68,7 @@ import {
   portalExplore,
   portalOrderStatus,
   redeemVoucher,
+  startWifiTrial,
   submitPromotion,
 } from "./portal/portal.service.js";
 import {
@@ -489,6 +490,52 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
       siteIds: [siteA],
     });
     packageA = pkg.id;
+  });
+
+  it("starts a free WiFi trial once per device and permits another only 24 hours after it ends", async () => {
+    const trialIp = "203.0.113.81";
+    const trial = await createPackage(A.resellerId, A.ownerUserId, {
+      name: "Guest trial", priceTzs: 0n, isTrial: true, durationSeconds: 600,
+      quotaType: "UNLIMITED", maxDevices: 1, activationWindowSeconds: 3600, siteIds: [siteA],
+    });
+    expect((await portalBootstrap(slugA)).packages).toEqual(expect.arrayContaining([
+      expect.objectContaining({ packageId: trial.id, isTrial: true, priceTzs: 0n }),
+      expect.objectContaining({ packageId: packageA, isTrial: false, priceTzs: PRICE }),
+    ]));
+    const intro = { apMac: "aa:bb:cc:00:00:01", ssidName: "Cafe WiFi", radioId: "1" };
+    const mac = "22:ab:cd:44:12:81";
+    const [context, duplicateContext, other] = await Promise.all([
+      createPortalContext(slugA, { ...intro, clientMac: mac }, trialIp),
+      createPortalContext(slugA, { ...intro, clientMac: mac.toUpperCase() }, trialIp),
+      createPortalContext(slugA, { ...intro, clientMac: "22:ab:cd:44:12:82" }, trialIp),
+    ]);
+    await expect(createPortalOrder({
+      contextToken: context.contextToken, packageId: trial.id, idempotencyKey: "paid-trial-route", ...payer("+255712000181"),
+    }, trialIp)).rejects.toThrow(/paid package/i);
+    await expect(startWifiTrial({ contextToken: context.contextToken, packageId: packageA }, trialIp)).rejects.toThrow(/trial package/i);
+    const [first, again] = await Promise.all([context, duplicateContext].map(({ contextToken }) =>
+      startWifiTrial({ contextToken, packageId: trial.id }, trialIp),
+    ));
+    expect(first.recoveryToken).toBeTruthy();
+    expect(again).toEqual(first);
+    await expect(joinWithRecoveryToken({ contextToken: other.contextToken, recoveryToken: first.recoveryToken! }, trialIp))
+      .rejects.toThrow(/belongs to the device/i);
+    await drainAll();
+    const grants = await prisma.accessGrant.findMany({ where: { packageRevisionId: trial.currentRevision!.id } });
+    expect(grants).toHaveLength(1);
+    expect(grants[0]).toMatchObject({ state: "ACTIVE", orderId: null, confirmedAt: expect.any(Date) });
+    expect(await prisma.order.count({ where: { packageRevisionId: trial.currentRevision!.id } })).toBe(0);
+
+    const expiry = new Date(Date.now() - 60_000);
+    await prisma.accessGrant.update({ where: { id: grants[0]!.id }, data: { state: "EXPIRED", expiresAt: expiry } });
+    await expect(startWifiTrial({ contextToken: context.contextToken, packageId: trial.id }, trialIp))
+      .resolves.toEqual({ recoveryToken: null, availableAt: new Date(expiry.getTime() + 86400_000) });
+    await prisma.accessGrant.update({
+      where: { id: grants[0]!.id }, data: { expiresAt: new Date(Date.now() - 86400_000 - 60_000) },
+    });
+    const next = await startWifiTrial({ contextToken: context.contextToken, packageId: trial.id }, trialIp);
+    expect(next.recoveryToken).toEqual(expect.any(String));
+    expect(next.recoveryToken).not.toEqual(first.recoveryToken);
   });
 
   it("binds a verified client once and reports the confirmed Binding sale", async () => {

@@ -426,6 +426,7 @@ export type PortalPackageView = {
   /** Pre-formatted amount, without the currency symbol, e.g. "2,000". */
   price: string;
   currency?: string;
+  trialBadge?: string;
   /**
    * Speed text without the "up to" prefix, e.g. "5 Mbps". An empty string drops
    * the line, which is what a caller with no measured speed should pass — "Up to
@@ -577,7 +578,13 @@ export function PortalPackageCard({
   const bold = style === "bold";
   const featuredFill = pkg.featured && !bold;
 
-  const priceText = `${pkg.currency ?? "TSh"} ${pkg.price}`;
+  const currency = pkg.currency ?? "TSh";
+  const priceText = [currency, pkg.price].filter(Boolean).join(" ");
+  const nameText = [pkg.name, pkg.trialBadge].filter(Boolean).join(", ");
+  const name = <>
+    {pkg.trialBadge ? <span className="mr-1.5 inline-block rounded-md bg-emerald-700 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">{pkg.trialBadge}</span> : null}
+    {pkg.name}
+  </>;
   const speedText = pkg.speed ? labels.upTo.replace("{speed}", pkg.speed) : "";
   const deviceText = pkg.devices
     ? (pkg.devices === 1 ? labels.deviceOne : labels.deviceMany).replace("{count}", String(pkg.devices))
@@ -588,7 +595,7 @@ export function PortalPackageCard({
   if (layout === "compact") {
     return (
       <button
-        aria-label={`${pkg.name}, ${pkg.duration}, ${priceText}${detailLines.length ? `, ${detailLines.join(", ")}` : ""}`}
+        aria-label={`${nameText}, ${pkg.duration}, ${priceText}${detailLines.length ? `, ${detailLines.join(", ")}` : ""}`}
         className={`group relative flex w-full items-center justify-between gap-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 rounded-xl px-3 py-2 ${tokens.shell} ${tokens.text} ${
           selected ? "ring-2 ring-portal-orange shadow-md" : ""
         } ${
@@ -603,7 +610,7 @@ export function PortalPackageCard({
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11.5px] font-bold truncate">{pkg.name}</span>
+              <span className="text-[11.5px] font-bold truncate">{name}</span>
               <span className={`rounded-full px-1.5 py-0.5 text-[8.5px] font-semibold ${bold ? "bg-white/20 text-white" : "bg-black/5 text-portal-muted"}`}>
                 {pkg.duration}
               </span>
@@ -617,7 +624,7 @@ export function PortalPackageCard({
 
         <div className="flex items-center gap-2 shrink-0">
           <div className="text-right">
-            <span className={`text-[8px] font-medium block leading-none ${tokens.muted}`}>{pkg.currency ?? "TSh"}</span>
+            <span className={`text-[8px] font-medium block leading-none ${tokens.muted}`}>{currency}</span>
             <span className="text-xs font-black tracking-tight">{pkg.price}</span>
           </div>
           <span className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[9px] font-bold transition group-hover:opacity-90 ${bold ? "bg-white text-[var(--advo-blue)]" : "bg-portal-ink text-white shadow-sm"}`}>
@@ -633,7 +640,7 @@ export function PortalPackageCard({
   if (layout === "featured" && isFirst) {
     return (
       <button
-        aria-label={`${pkg.name}, ${pkg.duration}, ${priceText}${detailLines.length ? `, ${detailLines.join(", ")}` : ""}`}
+        aria-label={`${nameText}, ${pkg.duration}, ${priceText}${detailLines.length ? `, ${detailLines.join(", ")}` : ""}`}
         className={`group relative flex w-full flex-col text-left transition-all duration-200 hover:-translate-y-0.5 rounded-2xl p-4 sm:p-5 ${tokens.shell} ${tokens.text} ${
           selected ? "ring-2 ring-portal-orange shadow-lg" : ""
         } ${
@@ -656,13 +663,13 @@ export function PortalPackageCard({
 
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-base font-extrabold tracking-tight">{pkg.name}</h3>
+            <h3 className="text-base font-extrabold tracking-tight">{name}</h3>
             <p className={`mt-0.5 text-[11px] ${tokens.muted}`}>
               {pkg.data || "High-speed internet access"}
             </p>
           </div>
           <div className="text-right shrink-0">
-            <span className={`text-[9.5px] font-medium block ${tokens.muted}`}>{pkg.currency ?? "TSh"}</span>
+            <span className={`text-[9.5px] font-medium block ${tokens.muted}`}>{currency}</span>
             <span className="text-2xl font-black tracking-tight text-portal-orange-deep">{pkg.price}</span>
           </div>
         </div>
@@ -696,7 +703,7 @@ export function PortalPackageCard({
   if (layout === "carousel") {
     return (
       <button
-        aria-label={`${pkg.name}, ${pkg.duration}, ${priceText}${detailLines.length ? `, ${detailLines.join(", ")}` : ""}`}
+        aria-label={`${nameText}, ${pkg.duration}, ${priceText}${detailLines.length ? `, ${detailLines.join(", ")}` : ""}`}
         className={`group relative flex min-w-[210px] max-w-[230px] shrink-0 snap-center flex-col text-left transition-all duration-200 hover:-translate-y-0.5 ${tokens.shell} p-3.5 rounded-2xl ${
           selected ? "ring-2 ring-portal-orange shadow-md" : ""
         } ${
@@ -718,9 +725,9 @@ export function PortalPackageCard({
           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${bold ? "bg-white/20 text-white" : "bg-black/5"}`}>{pkg.duration}</span>
         </span>
 
-        <span className={`text-xs font-bold truncate ${tokens.muted}`}>{pkg.name}</span>
+        <span className={`text-xs font-bold truncate ${tokens.muted}`}>{name}</span>
         <span className="flex items-baseline gap-1 whitespace-nowrap font-black tracking-tight my-1.5 text-[20px]">
-          <small className={`text-[9.5px] font-normal tracking-normal ${tokens.muted}`}>{pkg.currency ?? "TSh"}</small>
+          <small className={`text-[9.5px] font-normal tracking-normal ${tokens.muted}`}>{currency}</small>
           {pkg.price}
         </span>
 
@@ -751,7 +758,7 @@ export function PortalPackageCard({
   if (layout === "grid-3") {
     return (
       <button
-        aria-label={`${pkg.name}, ${pkg.duration}, ${priceText}${detailLines.length ? `, ${detailLines.join(", ")}` : ""}`}
+        aria-label={`${nameText}, ${pkg.duration}, ${priceText}${detailLines.length ? `, ${detailLines.join(", ")}` : ""}`}
         className={`group relative flex min-w-0 flex-col text-left transition-all duration-200 hover:-translate-y-0.5 ${tokens.shell} p-2 sm:p-2.5 rounded-xl ${
           selected ? "ring-2 ring-portal-orange shadow-md" : ""
         } ${
@@ -773,9 +780,9 @@ export function PortalPackageCard({
           <span className={`text-[8.5px] font-bold px-1 py-0.5 rounded-full ${bold ? "bg-white/20 text-white" : "bg-black/5"}`}>{pkg.duration}</span>
         </span>
 
-        <span className={`text-[9.5px] font-bold truncate leading-tight ${tokens.muted}`}>{pkg.name}</span>
+        <span className={`text-[9.5px] font-bold truncate leading-tight ${tokens.muted}`}>{name}</span>
         <span className="flex items-baseline gap-0.5 whitespace-nowrap font-black tracking-tight my-1 text-[15px]">
-          <small className={`text-[8.5px] font-normal tracking-normal ${tokens.muted}`}>{pkg.currency ?? "TSh"}</small>
+          <small className={`text-[8.5px] font-normal tracking-normal ${tokens.muted}`}>{currency}</small>
           {pkg.price}
         </span>
 
@@ -799,7 +806,7 @@ export function PortalPackageCard({
   if (layout === "list") {
     return (
       <button
-        aria-label={`${pkg.name}, ${pkg.duration}, ${priceText}${detailLines.length ? `, ${detailLines.join(", ")}` : ""}`}
+        aria-label={`${nameText}, ${pkg.duration}, ${priceText}${detailLines.length ? `, ${detailLines.join(", ")}` : ""}`}
         className={`group relative flex w-full items-center justify-between gap-3 text-left transition-all duration-200 hover:-translate-y-0.5 rounded-xl px-3.5 py-2.5 ${tokens.shell} ${tokens.text} ${
           selected ? "ring-2 ring-portal-orange shadow-md" : ""
         } ${
@@ -816,7 +823,7 @@ export function PortalPackageCard({
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <span className="text-xs font-bold leading-tight">{pkg.name}</span>
+            <span className="text-xs font-bold leading-tight">{name}</span>
             <span className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${bold ? "bg-white/20 text-white" : "bg-black/5 text-portal-muted"}`}>
               {pkg.duration}
             </span>
@@ -830,7 +837,7 @@ export function PortalPackageCard({
 
         <div className="flex items-center gap-2 shrink-0 pl-1">
           <div className="text-right">
-            <span className={`text-[9px] font-medium block leading-none ${tokens.muted}`}>{pkg.currency ?? "TSh"}</span>
+            <span className={`text-[9px] font-medium block leading-none ${tokens.muted}`}>{currency}</span>
             <span className="text-sm font-extrabold tracking-tight">{pkg.price}</span>
           </div>
           <span
@@ -847,7 +854,7 @@ export function PortalPackageCard({
   // 6. GRID-2 (Default): Balanced 2-column card
   return (
     <button
-      aria-label={`${pkg.name}, ${pkg.duration}, ${priceText}${detailLines.length ? `, ${detailLines.join(", ")}` : ""}`}
+      aria-label={`${nameText}, ${pkg.duration}, ${priceText}${detailLines.length ? `, ${detailLines.join(", ")}` : ""}`}
       className={`group relative flex min-w-0 flex-col text-left transition-all duration-200 hover:-translate-y-0.5 ${tokens.shell} ${tokens.padding} ${
         selected ? "ring-2 ring-portal-orange shadow-md" : ""
       } ${
@@ -869,9 +876,9 @@ export function PortalPackageCard({
         <span className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded-full ${bold ? "bg-white/20 text-white" : "bg-black/5"}`}>{pkg.duration}</span>
       </span>
 
-      <span className={`text-[10px] font-medium truncate ${tokens.muted}`}>{pkg.name}</span>
+      <span className={`text-[10px] font-medium truncate ${tokens.muted}`}>{name}</span>
       <span className={`flex items-baseline gap-1 whitespace-nowrap font-extrabold tracking-tight ${compact ? "mb-1 mt-0.5 text-[18px]" : "mb-1.5 mt-0.5 text-[20px] @max-xs:text-[18px]"}`}>
-        <small className={`text-[9.5px] font-normal tracking-normal ${tokens.muted}`}>{pkg.currency ?? "TSh"}</small>
+        <small className={`text-[9.5px] font-normal tracking-normal ${tokens.muted}`}>{currency}</small>
         {pkg.price}
       </span>
 

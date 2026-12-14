@@ -61,6 +61,7 @@ import {
   holdAuthorization,
   joinGrant,
   packageSnapshot,
+  scheduleAuthorize,
 } from "../access/grants.service.js";
 
 const CONTEXT_TTL_MS = 30 * 60_000;
@@ -278,6 +279,7 @@ async function buildPortalBootstrapPayload(
       packageId,
       name: rev.name,
       priceTzs: rev.priceTzs,
+      isTrial: rev.isTrial,
       durationSeconds: rev.durationSeconds,
       downloadKbps: rev.downloadKbps,
       uploadKbps: rev.uploadKbps,
@@ -784,7 +786,7 @@ export async function createPortalOrder(
     assignment?.package.status === "ACTIVE"
       ? assignment.package.currentRevision
       : null;
-  if (!rev) notFound("Package not available at this location");
+  if (!rev || rev.isTrial) notFound("Paid package not available at this location");
   const gaps = enforcementGaps(rev, await siteCapabilities(ctx.siteId));
   if (gaps.length > 0)
     unprocessable(
@@ -832,6 +834,76 @@ export async function createPortalOrder(
   });
   const attempt = await ensurePaymentAttempt(orderId, input);
   return orderResponse(orderId, attempt.state, attempt.lastError);
+}
+
+const TRIAL_COOLDOWN_MS = 24 * 60 * 60_000;
+
+export async function startWifiTrial(input: { contextToken: string; packageId: string }, ip: string) {
+  await enforceRateLimit("portal-trial-ip", ip, 30, 600);
+  const ctx = await loadContext(input.contextToken);
+  if (!(await assertCanSell(ctx.resellerId))) forbidden("This WiFi location is not accepting trials");
+  const capabilities = await siteCapabilities(ctx.siteId);
+
+  const result = await prisma.$transaction(async (tx) => {
+    // A device can open the captive portal twice or race two trial packages.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`wifi-trial:${ctx.siteId}:${ctx.clientMac}`}, 0))::text`;
+    const assignment = await tx.packageSiteAssignment.findFirst({
+      where: { packageId: input.packageId, siteId: ctx.siteId, resellerId: ctx.resellerId, site: { archivedAt: null } },
+      include: { package: { include: { currentRevision: true } } },
+    });
+    const revision = assignment?.package.status === "ACTIVE" ? assignment.package.currentRevision : null;
+    if (!revision?.isTrial) notFound("Trial package not available at this location");
+    const gaps = enforcementGaps(revision, capabilities);
+    if (gaps.length) unprocessable(`Package cannot be enforced: ${gaps.join("; ")}`, ErrorCode.CAPABILITY_UNSUPPORTED);
+
+    const now = new Date();
+    const trialForDevice = {
+      siteId: ctx.siteId, resellerId: ctx.resellerId, packageRevision: { isTrial: true },
+      devices: { some: { clientMac: ctx.clientMac } },
+    };
+    const existing = await tx.accessGrant.findFirst({
+      where: {
+        ...trialForDevice,
+        OR: [
+          { state: "ACTIVE", expiresAt: { gt: now } },
+          { state: "PENDING_ACTIVATION", candidateExpiresAt: { gt: now } },
+          { state: "PENDING_ACTIVATION", candidateExpiresAt: null, activationDeadline: { gt: now } },
+        ],
+      },
+      select: { id: true, devices: { where: { clientMac: ctx.clientMac }, select: { authState: true } } },
+    });
+    if (existing) return { grantId: existing.id, resume: existing.devices[0]?.authState === "FAILED" };
+
+    const last = await tx.accessGrant.findFirst({
+      where: { ...trialForDevice, confirmedAt: { not: null }, expiresAt: { gt: new Date(now.getTime() - TRIAL_COOLDOWN_MS) } },
+      orderBy: { expiresAt: "desc" },
+      select: { expiresAt: true },
+    });
+    if (last?.expiresAt) return { availableAt: new Date(last.expiresAt.getTime() + TRIAL_COOLDOWN_MS) };
+
+    const activeAccess = await tx.accessGrantDevice.findFirst({
+      where: { clientMac: ctx.clientMac, authState: "AUTHORIZED", grant: { siteId: ctx.siteId, state: "ACTIVE", expiresAt: { gt: now } } },
+      select: { id: true },
+    });
+    if (activeAccess) conflict("This device already has internet access at this location", "WIFI_ACCESS_ALREADY_ACTIVE");
+
+    const grantId = randomUUID();
+    await tx.accessGrant.create({
+      data: {
+        id: grantId, resellerId: ctx.resellerId, siteId: ctx.siteId, packageRevisionId: revision.id,
+        packageSnapshot: packageSnapshot(revision), durationSeconds: revision.durationSeconds, maxDevices: 1,
+        activationDeadline: new Date(now.getTime() + revision.activationWindowSeconds * 1000),
+        recoveryTokenHash: hashToken(derivePublicToken("wifi-trial", grantId)),
+      },
+    });
+    const device = await tx.accessGrantDevice.create({ data: { grantId, clientMac: ctx.clientMac, portalContextId: ctx.id } });
+    await scheduleAuthorize(tx, device.id);
+    return { grantId, resume: false };
+  });
+
+  if (result.availableAt) return { recoveryToken: null, availableAt: result.availableAt };
+  if (result.resume) await joinGrant(result.grantId, ctx);
+  return { recoveryToken: derivePublicToken("wifi-trial", result.grantId), availableAt: null };
 }
 
 /**

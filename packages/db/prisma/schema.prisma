@@ -784,6 +784,7 @@ model PackageRevision {
   revision                Int
   name                    String
   priceTzs                BigInt
+  isTrial                 Boolean   @default(false)
   durationSeconds         Int
   downloadKbps            Int?
   uploadKbps              Int?
@@ -1132,6 +1133,7 @@ model AccessGrantDevice {
   sessions NetworkSession[]
 
   @@unique([grantId, clientMac])
+  @@index([clientMac])
   @@index([authState])
 }
 

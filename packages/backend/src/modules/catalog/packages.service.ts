@@ -76,7 +76,11 @@ function validatePackage(input: WifiPackageInput) {
   if ((input.quotaType === "UNLIMITED") !== (input.quotaBytes === undefined)) {
     badRequest("quotaBytes is required for quota packages and must be omitted for UNLIMITED");
   }
-  if (input.priceTzs < 500n) badRequest("Minimum mobile-money price is TZS 500");
+  if (input.isTrial) {
+    if (input.priceTzs !== 0n || input.maxDevices !== 1) {
+      badRequest("A trial must be free and limited to one device");
+    }
+  } else if (input.priceTzs < 500n) badRequest("Minimum mobile-money price is TZS 500");
 }
 
 async function assertSitesOwned(resellerId: string, siteIds: string[]) {
@@ -161,7 +165,7 @@ export async function createPackage(resellerId: string, actorUserId: string, inp
   await assertSitesOwned(resellerId, input.siteIds);
   await assertEnforceable(input);
 
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     // Serialise package creation per reseller: without the lock two concurrent
     // requests both count the same packages and both pass the plan limit.
     await tx.$queryRaw`SELECT id FROM "Reseller" WHERE id = ${resellerId}::uuid FOR UPDATE`;
@@ -175,6 +179,8 @@ export async function createPackage(resellerId: string, actorUserId: string, inp
     await audit(tx, { actorUserId, action: "package.created", targetType: "WifiPackage", targetId: pkg.id, resellerId });
     return tx.wifiPackage.findUniqueOrThrow({ where: { id: pkg.id }, include: { currentRevision: true, assignments: true } });
   });
+  invalidatePortalCache();
+  return created;
 }
 
 function revisionData(packageId: string, resellerId: string, revision: number, input: WifiPackageInput) {
@@ -184,6 +190,7 @@ function revisionData(packageId: string, resellerId: string, revision: number, i
     revision,
     name: input.name,
     priceTzs: input.priceTzs,
+    isTrial: input.isTrial ?? false,
     durationSeconds: input.durationSeconds,
     downloadKbps: input.downloadKbps ?? null,
     uploadKbps: input.uploadKbps ?? null,

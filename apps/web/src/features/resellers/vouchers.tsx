@@ -38,7 +38,7 @@ import { useI18n } from "@/lib/i18n";
 type PackageOption = {
   id: string;
   name: string;
-  currentRevision: { name: string; priceTzs: string; durationSeconds?: number } | null;
+  currentRevision: { name: string; isTrial?: boolean; priceTzs: string; durationSeconds?: number } | null;
 };
 
 const EMPTY_PACKAGES: PackageOption[] = [];
@@ -130,7 +130,7 @@ export function ResellerVouchersScreen() {
       <GenerateBatchModal
         error={create.error}
         open={isGeneratorOpen}
-        packages={packages.data ?? EMPTY_PACKAGES}
+        packages={packages.data?.filter((pkg) => !pkg.currentRevision?.isTrial) ?? EMPTY_PACKAGES}
         packagesError={packages.error?.message ?? null}
         packagesLoading={packages.loading}
         pending={create.pending}

@@ -3,6 +3,7 @@ import { Body, Controller, Get, Header, Param, Post, Query, Req } from "@nestjs/
   grantRecoverySchema,
   portalContextInputSchema,
   portalOrderInputSchema,
+  portalTrialInputSchema,
   promotionRequestInputSchema,
   tzPhoneSchema,
   voucherRedeemSchema,
@@ -26,6 +27,7 @@ import {
   redeemVoucher,
   resolvePortalSlug,
   retryPortalPayment,
+  startWifiTrial,
   submitPromotion,
 } from "./portal.service.js";
 
@@ -132,6 +134,13 @@ export class PortalController {
   @Get("orders/:token")
   status(@Param("token") token: string) {
     return portalOrderStatus(parse(tokenSchema, token));
+  }
+
+  @Post("trials")
+  async trial(@Body() body: unknown, @Req() req: HttpRequest) {
+    const result = await startWifiTrial(parse(portalTrialInputSchema, body), clientIp(req));
+    kickOutbox();
+    return result;
   }
 
   @Post("orders/:token/retry")

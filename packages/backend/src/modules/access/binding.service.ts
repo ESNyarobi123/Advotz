@@ -130,7 +130,7 @@ export async function bindWifiClient(resellerId: string, actorUserId: string, in
       include: { package: { include: { currentRevision: true } } },
     });
     const revision = assignment?.package.status === "ACTIVE" ? assignment.package.currentRevision : null;
-    if (!revision) tenantDenied("Package not available at this site.");
+    if (!revision || revision.isTrial) tenantDenied("Package not available for Binding at this site.");
     const gaps = enforcementGaps(revision, caps);
     if (gaps.length > 0) unprocessable(`This package cannot be enforced here: ${gaps.join("; ")}`, ErrorCode.CAPABILITY_UNSUPPORTED);
 

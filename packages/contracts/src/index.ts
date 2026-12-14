@@ -1019,7 +1019,8 @@ export const controllerDeleteSchema = z.object({
 
 export const wifiPackageInputSchema = z.object({
   name: z.string().trim().min(2).max(60),
-  priceTzs: tzsAmountSchema,
+  priceTzs: planPriceTzsSchema,
+  isTrial: z.boolean().optional(),
   durationSeconds: z
     .number()
     .int()
@@ -1083,9 +1084,12 @@ export const portalContextInputSchema = z.object({
   t: z.string().max(20).optional(),
 });
 
-export const portalOrderInputSchema = z.object({
+export const portalTrialInputSchema = z.object({
   contextToken: z.string().min(20).max(200),
   packageId: uuidSchema,
+});
+
+export const portalOrderInputSchema = portalTrialInputSchema.extend({
   phone: tzPhoneSchema,
   /**
    * Optional, and normally absent.
