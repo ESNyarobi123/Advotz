@@ -8,7 +8,6 @@ import {
   withdrawalQuoteSchema,
   withdrawalRequestSchema,
 } from "@advo/contracts";
-import { z } from "zod";
 import { CurrentUser, Roles, RolesGuard, SessionAuthGuard, requireAgentId, type RequestActor } from "../../common/guards/session.guard.js";
 import { parse } from "../../common/http.js";
 import { enforceRateLimit } from "../../common/rate-limit.js";
@@ -22,12 +21,10 @@ import {
   listWithdrawals,
   quoteWithdrawal,
   requestWithdrawal,
-  verifyDestination,
   type Beneficiary,
 } from "../withdrawals/withdrawals.service.js";
 
 const id = (v: string) => parse(uuidSchema, v);
-const codeSchema = z.object({ code: z.string().regex(/^\d{6}$/) });
 
 function beneficiary(actor: RequestActor): Beneficiary {
   return { type: "AGENT", id: requireAgentId(actor), userId: actor.id };
@@ -68,12 +65,6 @@ export class AgentController {
   async addDestination(@CurrentUser() a: RequestActor, @Body() body: unknown) {
     await enforceRateLimit("payout-dest", a.id, 5, 3600);
     return createDestination(beneficiary(a), parse(payoutDestinationInputSchema, body));
-  }
-
-  @Post("payout-destinations/:id/verify")
-  async verifyDestination(@CurrentUser() a: RequestActor, @Param("id") destId: string, @Body() body: unknown) {
-    await enforceRateLimit("payout-dest-verify", a.id, 10, 900);
-    return verifyDestination(beneficiary(a), id(destId), parse(codeSchema, body).code);
   }
 
   @Delete("payout-destinations/:id")

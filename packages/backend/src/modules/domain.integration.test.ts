@@ -94,7 +94,6 @@ import {
   createDestination,
   requestWithdrawal,
   reviewWithdrawal,
-  verifyDestination,
 } from "./withdrawals/withdrawals.service.js";
 import {
   reconcilePaymentAttempt,
@@ -1593,11 +1592,7 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
       recipientName: "Owner Timeout",
       phone: FAKE_SCENARIO_PHONES.payoutTimeout,
     });
-    await verifyDestination(
-      b,
-      created.destination.id,
-      created.devVerificationCode!,
-    );
+    expect(created.destination.verifiedAt).toBeTruthy();
     const payable = resellerAccount(A.resellerId, "RESELLER_PAYABLE");
     const reserve = resellerAccount(A.resellerId, "WITHDRAWAL_RESERVE");
     const payableBefore = await accountBalance(prisma, payable);
@@ -1657,7 +1652,6 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
       phone: "+255713000001",
     });
     const dest = created.destination;
-    await verifyDestination(b, dest.id, created.devVerificationCode!);
     const balance = await accountBalance(
       prisma,
       resellerAccount(A.resellerId, "RESELLER_PAYABLE"),
@@ -1920,11 +1914,7 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
       recipientName: "Agent Asha",
       phone: "+255655000001",
     });
-    await verifyDestination(
-      b,
-      destCreated.destination.id,
-      destCreated.devVerificationCode!,
-    );
+    expect(destCreated.destination.verifiedAt).toBeTruthy();
 
     // Fund Agent A with balance and an accrual larger than the withdrawal amount
     await postJournal(prisma, {

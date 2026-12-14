@@ -1,12 +1,10 @@
-import { randomInt } from "node:crypto";
 import { ErrorCode } from "@advo/contracts";
 import { prisma, type BeneficiaryType, type Prisma, type WithdrawalState } from "@advo/db";
 import { SNIPPE_MIN_PAYOUT_TZS } from "@advo/payments";
 import { countByState, countStates, sumByState, sumStates } from "../../common/aggregate.js";
-import { hashToken } from "../../common/crypto.js";
 import { badRequest, conflict, isUniqueViolation, notFound, unprocessable } from "../../common/errors.js";
 import { audit, emitOutbox, OutboxEventType } from "../../common/events.js";
-import { getPaymentProvider, isProduction } from "../../common/providers.js";
+import { getPaymentProvider } from "../../common/providers.js";
 import {
   accountBalance,
   agentAccount,
@@ -16,10 +14,8 @@ import {
   type AccountRef,
 } from "../ledger/ledger.service.js";
 import { withdrawalFeeTzs } from "../settings/settings.service.js";
-import { FakeNotificationProvider } from "../notifications/notification.provider.js";
 
 type Tx = Prisma.TransactionClient;
-const notifications = new FakeNotificationProvider();
 
 export type Beneficiary = { type: BeneficiaryType; id: string; userId: string };
 
@@ -47,44 +43,24 @@ export async function listDestinations(b: Beneficiary) {
 export async function createDestination(b: Beneficiary, input: { recipientName: string; phone: string }) {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: b.userId } });
   if (!user.emailVerifiedAt) badRequest("Verify your account contact before adding a payout destination");
-  const code = String(randomInt(100000, 1000000));
   const created = await prisma.$transaction(async (tx) => {
     const dest = await tx.payoutDestination.create({
-      data: { ownerType: b.type, ownerId: b.id, recipientName: input.recipientName, phone: input.phone },
-    });
-    await tx.verificationToken.create({
       data: {
-        userId: b.userId,
-        purpose: "PAYOUT_DESTINATION",
-        subject: dest.id,
-        tokenHash: hashToken(`${dest.id}:${code}`),
-        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        ownerType: b.type,
+        ownerId: b.id,
+        recipientName: input.recipientName,
+        phone: input.phone,
+        verifiedAt: new Date(),
       },
     });
     await audit(tx, { actorUserId: b.userId, action: "payout_destination.created", targetType: "PayoutDestination", targetId: dest.id });
     return dest;
   });
-  const sent = await notifications.send({ channel: "sms", to: input.phone, body: `Advo TZ payout destination code: ${code}` });
   return {
     destination: created,
-    verificationRequired: true,
-    notificationSimulated: sent.simulated,
-    ...(!isProduction() ? { devVerificationCode: code } : {}),
+    verificationRequired: false,
+    notificationSimulated: false,
   };
-}
-
-export async function verifyDestination(b: Beneficiary, destinationId: string, code: string) {
-  const dest = await prisma.payoutDestination.findFirst({ where: { id: destinationId, ownerType: b.type, ownerId: b.id } });
-  if (!dest) notFound();
-  const token = await prisma.verificationToken.findUnique({ where: { tokenHash: hashToken(`${destinationId}:${code}`) } });
-  if (!token || token.purpose !== "PAYOUT_DESTINATION" || token.usedAt || token.expiresAt < new Date() || token.userId !== b.userId) {
-    badRequest("Invalid or expired verification code");
-  }
-  await prisma.$transaction([
-    prisma.verificationToken.update({ where: { id: token.id }, data: { usedAt: new Date() } }),
-    prisma.payoutDestination.update({ where: { id: destinationId }, data: { verifiedAt: new Date() } }),
-  ]);
-  return { verified: true };
 }
 
 export async function archiveDestination(b: Beneficiary, destinationId: string) {
@@ -103,7 +79,6 @@ export async function quoteWithdrawal(b: Beneficiary, destinationId: string, amo
     where: { id: destinationId, ownerType: b.type, ownerId: b.id, archivedAt: null },
   });
   if (!dest) notFound("Payout destination not found");
-  if (!dest.verifiedAt) badRequest("Payout destination is not verified");
   if (amountTzs < BigInt(SNIPPE_MIN_PAYOUT_TZS)) {
     badRequest(`Minimum payout is TZS ${SNIPPE_MIN_PAYOUT_TZS}`);
   }

@@ -116,7 +116,6 @@ export function WalletScreen({
   const wallet = useResource<WalletData>(`${base}/wallet`);
   const destinations = useResource<Destination[]>(`${base}/payout-destinations`);
   const withdrawals = useResource<WithdrawalRow[]>(`${base}/withdrawals`);
-  const [devCode, setDevCode] = useState<string | null>(null);
   const [quote, setQuote] = useState<{ q: Quote; destinationId: string; amount: string; key: string } | null>(
     null,
   );
@@ -128,13 +127,7 @@ export function WalletScreen({
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const addDestination = useAction(async (form: HTMLFormElement) => {
-    const res = await api.post<{ devVerificationCode?: string; notificationSimulated: boolean }>(
-      `${base}/payout-destinations`,
-      formValues(form),
-    );
-    setDevCode(
-      res.devVerificationCode ? `Development only — SMS code: ${res.devVerificationCode}` : null,
-    );
+    await api.post(`${base}/payout-destinations`, formValues(form));
     form.reset();
     setSheet(null);
   }, destinations.reload);
@@ -232,7 +225,6 @@ export function WalletScreen({
   }
 
   function openDestination() {
-    setDevCode(null);
     setSheet("destination");
   }
 
@@ -709,9 +701,6 @@ export function WalletScreen({
           />
 
           {addDestination.error ? <Notice tone="danger">{addDestination.error}</Notice> : null}
-          {devCode ? (
-            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-advo-blue">{devCode}</div>
-          ) : null}
 
           <button
             type="submit"
@@ -740,32 +729,21 @@ function DestinationRow({
   onReload: () => void | Promise<void>;
   t: I18n["t"];
 }) {
-  const verified = Boolean(d.verifiedAt);
   return (
     <Card className="overflow-hidden p-0 transition-shadow hover:shadow-advo-lift">
       <div className="flex items-center gap-3 p-3.5 sm:gap-4 sm:p-4">
-        <span
-          className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1 ${
-            verified
-              ? "bg-emerald-50 text-emerald-700 ring-emerald-200/70"
-              : "bg-amber-50 text-amber-800 ring-amber-200/70"
-          }`}
-        >
+        <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
           <Smartphone className="h-5 w-5" />
           <span
             aria-hidden="true"
-            className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-white ${
-              verified ? "bg-emerald-500" : "bg-amber-400"
-            }`}
+            className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white"
           />
         </span>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-sm font-black tracking-tight text-advo-text">{d.recipientName}</h3>
-            <StatusChip tone={verified ? "success" : "warning"}>
-              {verified ? t("wallet.destinations.verified") : t("wallet.destinations.unverified")}
-            </StatusChip>
+            <StatusChip tone="success">{t("wallet.destinations.verified")}</StatusChip>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-advo-muted">
             <span className="inline-flex items-center gap-1 font-semibold text-advo-text/80">
@@ -776,19 +754,6 @@ function DestinationRow({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 border-l border-advo-border/60 pl-3">
-          {!verified ? (
-            <ActionButton
-              variant="primary"
-              onRun={async () => {
-                const code = window.prompt(t("wallet.destinations.verifyPrompt"));
-                if (!code) return;
-                await api.post(`${base}/payout-destinations/${d.id}/verify`, { code: code.trim() });
-              }}
-              onDone={onReload}
-            >
-              {t("wallet.destinations.verify")}
-            </ActionButton>
-          ) : null}
           <ActionButton
             variant="danger"
             confirm={t("wallet.destinations.removeConfirm")}

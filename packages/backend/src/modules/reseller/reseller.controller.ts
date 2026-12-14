@@ -138,7 +138,6 @@ import {
   listWithdrawals,
   quoteWithdrawal,
   requestWithdrawal,
-  verifyDestination,
   type Beneficiary,
 } from "../withdrawals/withdrawals.service.js";
 
@@ -149,7 +148,6 @@ const invoiceQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
 });
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(300) });
-const codeSchema = z.object({ code: z.string().regex(/^\d{6}$/) });
 const ssidIdSchema = z.string().min(1).max(128).regex(/^[\w-]+$/);
 const cashAmount = z.string().regex(/^(0|[1-9]\d{0,14})$/).transform((value) => BigInt(value));
 const bindingSchema = z.object({
@@ -814,20 +812,6 @@ export class ResellerController {
     return createDestination(
       beneficiary(a),
       parse(payoutDestinationInputSchema, body),
-    );
-  }
-
-  @Post("payout-destinations/:id/verify")
-  async verifyDestination(
-    @CurrentUser() a: RequestActor,
-    @Param("id") destId: string,
-    @Body() body: unknown,
-  ) {
-    await enforceRateLimit("payout-dest-verify", a.id, 10, 900);
-    return verifyDestination(
-      beneficiary(a),
-      id(destId),
-      parse(codeSchema, body).code,
     );
   }
 
