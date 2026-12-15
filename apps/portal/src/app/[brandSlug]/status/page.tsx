@@ -16,8 +16,6 @@ type Access = {
   activatedAt: string | null;
   expiresAt: string | null;
   maxDevices: number;
-  /** When a held session opens itself; null once it is live. */
-  connectBy?: string | null;
   package: { name?: string; durationSeconds?: number };
   devices: Array<{ mac: string; state: string }>;
 };
@@ -73,32 +71,25 @@ export default function StatusPage() {
     }
   }, [token]);
 
-  /** True while the paid session waits for the guest (or for the hold to expire). */
-  const held = access?.state === "PENDING_ACTIVATION";
+  /** True while the paid session is being authorized with the Controller. */
+  const pending = access?.state === "PENDING_ACTIVATION";
 
   useEffect(() => {
     void load();
-    // A guest who has just tapped "Start browsing" is waiting on the Controller,
-    // so poll tightly; otherwise this is a background tab and can be slow.
-    const poll = setInterval(() => void load(), starting ? 2_000 : 10_000);
+    // Authorization is immediate and normally lands within a second or two, so
+    // poll tightly while it is in flight; otherwise this is a background tab.
+    const poll = setInterval(() => void load(), starting || pending ? 1_000 : 10_000);
     const tick = setInterval(() => setNow(Date.now()), 30_000);
     return () => {
       clearInterval(poll);
       clearInterval(tick);
     };
-  }, [load, starting]);
-
-  // Seconds are only shown during the hold, and only then does a 1s tick matter.
-  useEffect(() => {
-    if (!held) return;
-    const id = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(id);
-  }, [held]);
+  }, [load, starting, pending]);
 
   /**
-   * The session opened: the hold button has done its job. Keep the page here —
-   * navigating away is what used to close the connected screen — and let the
-   * "Browse internet" link open the destination in its own tab.
+   * The session opened: the connecting state has done its job. Keep the page
+   * here — navigating away is what used to close the connected screen — and let
+   * the "Browse internet" link open the destination in its own tab.
    */
   useEffect(() => {
     if (starting && access?.state === "ACTIVE") setStarting(false);
@@ -152,28 +143,25 @@ export default function StatusPage() {
   const active =
     access?.state === "ACTIVE" || access?.state === "PENDING_ACTIVATION";
 
-  /** Countdown to the automatic connect, shown on the connected page. */
-  const connectSecondsLeft =
-    held && access?.connectBy
-      ? Math.max(0, Math.ceil((new Date(access.connectBy).getTime() - now) / 1000))
-      : null;
+  /** While activation is in flight, show the connecting state automatically. */
+  const connectingState: "connecting" | "held" =
+    starting || !connectError ? "connecting" : "held";
 
   /**
-   * The menus a guest came for. They are the reason the session is held at all,
-   * so while the hold is on this goes *above* the receipt card: the button that
-   * opens the internet has to be the first thing a thumb reaches.
+   * The menus a guest came for. While activation is in flight this goes *above*
+   * the receipt card so the connecting state is the first thing a thumb reaches.
    */
   const stage =
-    extras && access && (access.state === "ACTIVE" || held) ? (
+    extras && access && (access.state === "ACTIVE" || pending) ? (
       <ConnectedStage
         business={extras.site.business}
         businesses={extras.site.content?.businesses ?? []}
         config={extras.config}
         connection={
-          held
+          pending
             ? {
-                state: starting ? "connecting" : "held",
-                secondsLeft: connectSecondsLeft,
+                state: connectingState,
+                secondsLeft: null,
                 onStart: () => void startBrowsing(),
                 error: connectError,
               }
@@ -209,7 +197,7 @@ export default function StatusPage() {
       title={t("accessStatus")}
     >
       {error ? <Notice tone="danger">{error}</Notice> : null}
-      {held ? <div className="mt-4">{stage}</div> : null}
+      {pending ? <div className="mt-4">{stage}</div> : null}
       {access ? (
         <Card>
           <p className="font-semibold">{access.package.name}</p>
@@ -271,7 +259,7 @@ export default function StatusPage() {
           ) : null}
         </Card>
       ) : null}
-      {!held ? <div className="mt-4">{stage}</div> : null}
+      {!pending ? <div className="mt-4">{stage}</div> : null}
       {/*
         The designer's "Connected" frame. Without a paid order there is no access
         row to read, so the screen used to render as a bare "Access status"

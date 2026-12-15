@@ -25,14 +25,12 @@ type OrderStatus = {
     activatedAt: string | null;
     expiresAt: string | null;
     maxDevices: number;
-    /** When a held session opens itself; null once it is live. */
-    connectBy?: string | null;
     devices: Array<{ mac: string; state: string }>;
   } | null;
   landingUrl: string | null;
 };
 
-const POLL_MS = 3000;
+const POLL_MS = 1500;
 /** Where "Start browsing" lands when the site has no landing page configured. */
 const BROWSE_URL = "https://www.google.com";
 
@@ -174,28 +172,14 @@ export function PaymentStatus({
     (!status.access || status.access.state === "PENDING_ACTIVATION") &&
     status.fulfillmentState !== "FAILED";
   /**
-   * The session is paid for but the device is deliberately not on the network
-   * yet, so this page can be read and the Explore menus used before the phone's
-   * captive window decides to close itself.
+   * The session is paid for and the Controller call is in flight. The connected
+   * stage shows the automatic connecting state while it lands.
    */
   const held = status?.access?.state === "PENDING_ACTIVATION";
 
-  // A hold is not slowness: the guest asked for the time, so the "still
-  // activating" warning only applies after the hold has run out.
   const slowActivation =
-    activating && !held && paidAt.current !== null && now - paidAt.current > 45_000;
-  const connectSecondsLeft =
-    held && status?.access?.connectBy
-      ? Math.max(0, Math.ceil((new Date(status.access.connectBy).getTime() - now) / 1000))
-      : null;
+    activating && paidAt.current !== null && now - paidAt.current > 45_000;
   const browseUrl = status?.landingUrl ?? BROWSE_URL;
-
-  // Seconds only matter during the hold.
-  useEffect(() => {
-    if (!held) return;
-    const id = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(id);
-  }, [held]);
 
   async function startBrowsing() {
     setStarting(true);
@@ -215,7 +199,7 @@ export function PaymentStatus({
   }
 
   /**
-   * The device is online: the hold button has done its job.
+   * The device is online: the connecting state has done its job.
    *
    * The page deliberately stays where it is. Sending the tab to the browse
    * destination here is what used to make the connected screen disappear, and
@@ -228,9 +212,9 @@ export function PaymentStatus({
   }, [starting, status?.access?.state]);
 
   /**
-   * The connected stage. While the session is held it renders *above* the
-   * receipt card: the button that opens the internet, and the menus it is
-   * holding the connection for, must be reachable with one thumb.
+   * The connected stage. While activation is in flight it renders *above* the
+   * receipt card so the connecting state, and the menus waiting on it, are
+   * reachable with one thumb.
    */
   const stage =
     extras && status && status.access && (status.access.state === "ACTIVE" || held) ? (
@@ -241,8 +225,8 @@ export function PaymentStatus({
         connection={
           held
             ? {
-                state: starting ? "connecting" : "held",
-                secondsLeft: connectSecondsLeft,
+                state: starting || !connectError ? "connecting" : "held",
+                secondsLeft: null,
                 onStart: () => void startBrowsing(),
                 error: connectError,
               }

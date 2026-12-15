@@ -490,10 +490,8 @@ function countLabel(count: number, one: string, many: string): string {
 /**
  * The paid-but-not-yet-online state.
  *
- * The device is only authorized on the Controller when the guest asks for it
- * (or when the hold runs out), so this page is the last thing on screen before
- * the phone's captive window gives up — which is the point: it stays readable
- * long enough to use the menus below.
+ * Authorization is requested immediately when a grant is created, so this is a
+ * short connecting state that disappears as soon as the Controller confirms.
  */
 function ConnectHold({
   connection,

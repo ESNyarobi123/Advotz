@@ -17,9 +17,9 @@ export async function leaseOutboxEvents(limit = 50): Promise<OutboxEvent[]> {
   // The column is `timestamp without time zone` holding UTC wall time; a JS Date
   // parameter arrives as timestamptz and would be reinterpreted in the session's
   // time zone, which on a +03 database makes every future event look due — and a
-  // scheduled delay (a backoff, or the 90s "take your time" hold before a device
-  // is let online) would silently collapse to "now". The clock is passed as an
-  // ISO string cast to the column's own type to keep that comparison exact.
+  // scheduled delay (a backoff before a retry) would silently collapse to "now".
+  // The clock is passed as an ISO string cast to the column's own type to keep
+  // that comparison exact.
   const now = new Date().toISOString();
   return prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<{ id: string }[]>`

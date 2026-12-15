@@ -57,8 +57,6 @@ import {
 } from "../subscriptions/portal-cache.js";
 import {
   activateGrantNow,
-  CONNECT_HOLD_MS,
-  holdAuthorization,
   joinGrant,
   packageSnapshot,
   scheduleAuthorize,
@@ -980,13 +978,6 @@ export async function portalOrderStatus(orderToken: string) {
           activatedAt: order.grant.activatedAt,
           expiresAt: order.grant.expiresAt,
           maxDevices: order.grant.maxDevices,
-          /** Countdown to the automatic connect; null once the session is live. */
-          connectBy:
-            order.grant.state === "PENDING_ACTIVATION"
-              ? new Date(
-                  order.grant.createdAt.getTime() + CONNECT_HOLD_MS,
-                ).toISOString()
-              : null,
           devices: order.grant.devices.map((d) => ({
             mac: maskMac(d.clientMac),
             state: d.authState,
@@ -1110,7 +1101,7 @@ export async function redeemVoucher(
     const device = await tx.accessGrantDevice.create({
       data: { grantId, clientMac: ctx.clientMac, portalContextId: ctx.id },
     });
-    await holdAuthorization(tx, device.id);
+    await scheduleAuthorize(tx, device.id);
     return { recoveryToken, grantDeviceState: device.authState };
   });
   return result;
@@ -1128,15 +1119,6 @@ export async function grantStatus(recoveryToken: string) {
     activatedAt: grant.activatedAt,
     expiresAt: grant.expiresAt,
     maxDevices: grant.maxDevices,
-    /**
-     * When the held session opens itself. Guests see a countdown from this so
-     * "the site opens without me" is never a surprise — and a page left open in
-     * a pocket still ends up online.
-     */
-    connectBy:
-      grant.state === "PENDING_ACTIVATION"
-        ? new Date(grant.createdAt.getTime() + CONNECT_HOLD_MS).toISOString()
-        : null,
     package: grant.packageSnapshot,
     devices: grant.devices.map((d) => ({
       mac: maskMac(d.clientMac),
@@ -1146,9 +1128,10 @@ export async function grantStatus(recoveryToken: string) {
 }
 
 /**
- * The guest tapped "Connect": call the Controller now instead of waiting out the
- * 90s hold. Returns the grant as it stands — the Controller call itself runs in
- * the worker, so the caller polls `grantStatus` for ACTIVE.
+ * The guest tapped "Connect": schedule the Controller call again (idempotent) for
+ * a grant that is still activating. Returns the grant as it stands — the
+ * Controller call itself runs in the worker, so the caller polls `grantStatus`
+ * for ACTIVE.
  */
 export async function activateGrant(recoveryToken: string) {
   const grant = await prisma.accessGrant.findUnique({

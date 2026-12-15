@@ -168,7 +168,7 @@ export class PortalController {
     return grantStatus(parse(tokenSchema, token));
   }
 
-  /** The guest tapped "Connect" — call the Controller now instead of waiting out the hold. */
+  /** The guest tapped "Connect" — schedule the Controller call again while activating. */
   @Post("access/:token/activate")
   async activate(@Param("token") token: string) {
     const result = await activateGrant(parse(tokenSchema, token));

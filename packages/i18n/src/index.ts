@@ -1104,17 +1104,17 @@ const baseEn = {
     "Once you are online your phone can close this page. Save the link to come back and browse these menus any time while your session is active.",
   "portal.reopenCopy": "Copy link",
   "portal.reopenCopied": "Copied",
-  // ── Connected page: the paid session is held until the guest is ready ──
-  "portal.holdTitle": "You’re online — take your time",
+  // ── Connected page: the session connects automatically right after payment ──
+  "portal.holdTitle": "Connecting you to the internet…",
   "portal.holdBody":
-    "Your payment is confirmed and your time has already started. Look around this page first: the internet opens the moment you tap below, or on its own in {seconds}s.",
+    "Your payment is confirmed. We’re connecting this device automatically — this usually takes a couple of seconds.",
   "portal.startBrowsing": "Start browsing now",
   "portal.connecting": "Connecting…",
   "portal.holdAuto": "Opens on its own in {seconds}s",
   "portal.holdOpening": "Opening your internet…",
   "portal.connectFailed":
-    "Couldn’t reach the WiFi controller. Try again — your internet opens on its own shortly.",
-  "portal.holdStatus": "Paid & reserved — internet is waiting for you",
+    "Couldn’t reach the WiFi controller. Try again — your internet connects on its own shortly.",
+  "portal.holdStatus": "Payment confirmed — connecting you now",
   "portal.helpWhatsapp": "Help / WhatsApp",
   "portal.supportTitle": "Customer help",
   "portal.supportLead": "Talk to the WiFi team if you need a hand.",
@@ -2213,17 +2213,17 @@ const baseSw: Record<BaseMessageKey, string> = {
     "Ukiwa mtandaoni simu yako inaweza kufunga ukurasa huu. Hifadhi kiungo ili urudi na kutumia menyu hizi wakati wowote muda wa kikao chako ukiwa unaendelea.",
   "portal.reopenCopy": "Nakili kiungo",
   "portal.reopenCopied": "Imenakiliwa",
-  // ── Connected page: kikao cha malipo kinasubiri mteja awe tayari ──
-  "portal.holdTitle": "Uko mtandaoni — chukua muda wako",
+  // ── Connected page: kikao kinaunganishwa kiotomatiki mara baada ya malipo ──
+  "portal.holdTitle": "Tunakuunganisha kwenye intaneti…",
   "portal.holdBody":
-    "Malipo yako yamekamilika na muda wako umeanza tayari. Pitia menyu za ukurasa huu kwanza: intaneti inafunguka ubonyezapo hapa chini, au yenyewe baada ya sekunde {seconds}.",
+    "Malipo yako yamethibitishwa. Tunakuunganisha kifaa hiki kiotomatiki — kawaida huchukua sekunde chache.",
   "portal.startBrowsing": "Anza kutumia intaneti sasa",
   "portal.connecting": "Inaunganisha…",
   "portal.holdAuto": "Inafunguka yenyewe baada ya sekunde {seconds}",
   "portal.holdOpening": "Inafungua intaneti yako…",
   "portal.connectFailed":
-    "Imeshindikana kufikia kidhibiti cha WiFi. Jaribu tena — intaneti yako itafunguka yenyewe hivi punde.",
-  "portal.holdStatus": "Imelipwa & imehifadhiwa — intaneti inakusubiri",
+    "Imeshindikana kufikia kidhibiti cha WiFi. Jaribu tena — intaneti yako itaunganishwa yenyewe hivi punde.",
+  "portal.holdStatus": "Malipo yamethibitishwa — tunakuunganisha sasa",
   "portal.helpWhatsapp": "Msaada / WhatsApp",
   "portal.supportTitle": "Msaada kwa wateja",
   "portal.supportLead": "Wasiliana na timu ya WiFi ikiwa unahitaji msaada.",

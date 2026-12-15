@@ -35,29 +35,11 @@ function authBackoffMs(attempt: number) {
 }
 
 /**
- * How long a paid session waits for the guest to tap "Connect", before the
- * Controller is called anyway.
- *
- * The device is only online once we call the Controller, and the phone's captive
- * window is only on screen while the device is *not* online. Authorizing the
- * instant payment clears therefore closes the window the guest is reading — the
- * menus exist for the seconds it takes the operating system to notice. Holding
- * the call keeps the window open while they look around, and the hold expiring
- * guarantees nobody is left paid-but-offline because they walked away.
- */
-export const CONNECT_HOLD_MS = 90_000;
-
-/** Schedules the Controller call after the hold instead of immediately. */
-export async function holdAuthorization(tx: Tx, grantDeviceId: string) {
-  await scheduleAuthorize(tx, grantDeviceId, CONNECT_HOLD_MS);
-}
-
-/**
  * Brings the Controller call forward for a grant that is still waiting.
  *
- * Called when the guest taps "Connect": the hold exists to give them time, not
- * to make them wait. Idempotent — an already active grant is left alone, and the
- * worker skips a device that is already authorizing.
+ * Authorization is scheduled immediately when a grant is created; this is the
+ * guest's manual "Connect" tap and a safe idempotent retry. An already active
+ * grant is left alone, and the worker skips a device that is already authorizing.
  */
 export async function activateGrantNow(grantId: string) {
   return prisma.$transaction(async (tx) => {
@@ -125,7 +107,7 @@ export async function createGrantForOrder(orderId: string) {
       data: { grantId: grant.id, clientMac: order.clientMac, portalContextId: order.portalContextId },
     });
     await tx.order.update({ where: { id: orderId }, data: { fulfillmentState: "PENDING" } });
-    await holdAuthorization(tx, device.id);
+    await scheduleAuthorize(tx, device.id);
     return { status: "created" as const, grantId: grant.id, grantDeviceId: device.id };
   });
 }

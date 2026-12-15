@@ -153,9 +153,9 @@ async function payAttempt(
  * Drains the outbox, first making backed-off events due (simulates time passing).
  *
  * Repeated in passes because a pass creates events of its own — a paid order's
- * device authorization, for instance — which are scheduled for later (a backoff,
- * or the 90s hold before the guest is let online). Each pass advances the clock
- * again, which is what "simulates time passing" means for the whole cascade.
+ * device authorization, for instance — which may only become due after a retry
+ * backoff. Each pass advances the clock again, which is what "simulates time
+ * passing" means for the whole cascade.
  */
 async function drainAll() {
   const total = { processed: 0, failed: 0 };
@@ -170,18 +170,6 @@ async function drainAll() {
     if (round.processed === 0) break;
   }
   return total;
-}
-
-/**
- * Ends the "Start browsing" hold on queued authorizations — what the guest's tap
- * does, and what the 90-second fallback does if they walk away.
- */
-async function releaseHold() {
-  const { count } = await prisma.outboxEvent.updateMany({
-    where: { dispatchedAt: null, eventType: "grant.authorize" },
-    data: { nextAttemptAt: new Date(0) },
-  });
-  return count;
 }
 
 async function latestAttempt(orderId: string) {
@@ -849,7 +837,7 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
     ).toBeGreaterThanOrEqual(100n);
   });
 
-  it("holds a paid session so its connected page can be read, then opens it on request", async () => {
+  it("connects a paid session immediately after payment is confirmed", async () => {
     const ctx = await createPortalContext(
       slugA,
       {
@@ -878,44 +866,24 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
       100,
     );
 
-    // Payment creates the grant, but the Controller is not called yet: the phone
-    // stays off the network so the captive window survives long enough to read.
-    await drainOutbox(3);
+    // Payment creates the grant and queues its Controller authorization with no
+    // hold, so draining the immediate events leaves the device online.
+    await drainOutbox(5);
     const grant = await prisma.accessGrant.findFirstOrThrow({
       where: { orderId: dbOrder.id },
       include: { devices: true },
     });
-    expect(grant.state).toBe("PENDING_ACTIVATION");
-    expect(grant.devices[0]!.authState).toBe("RESERVED");
-    expect(grant.devices[0]!.authorizedAt).toBeNull();
-    expect(
-      (await prisma.order.findUniqueOrThrow({ where: { id: dbOrder.id } }))
-        .fulfillmentState,
-    ).toBe("PENDING");
-
-    // The guest sees the menus and a countdown, and the clock has not started.
-    const held = await portalOrderStatus(order.orderToken);
-    expect(held.access?.state).toBe("PENDING_ACTIVATION");
-    const holdMs =
-      new Date(held.access!.connectBy!).getTime() - grant.createdAt.getTime();
-    expect(holdMs).toBeGreaterThan(80_000);
-    expect(holdMs).toBeLessThanOrEqual(95_000);
-
-    // Tapping "Start browsing" brings the Controller call forward.
-    const activated = await activateGrant(order.orderToken);
-    expect(activated.scheduled).toBe(1);
-    await drainOutbox(3);
-    const live = await prisma.accessGrant.findFirstOrThrow({
-      where: { id: grant.id },
-      include: { devices: true },
-    });
-    expect(live.state).toBe("ACTIVE");
-    expect(live.devices[0]!.authState).toBe("AUTHORIZED");
-    expect(live.expiresAt!.getTime()).toBeGreaterThan(Date.now());
+    expect(grant.state).toBe("ACTIVE");
+    expect(grant.devices[0]!.authState).toBe("AUTHORIZED");
+    expect(grant.devices[0]!.authorizedAt).not.toBeNull();
+    expect(grant.expiresAt!.getTime()).toBeGreaterThan(Date.now());
     expect(
       (await prisma.order.findUniqueOrThrow({ where: { id: dbOrder.id } }))
         .fulfillmentState,
     ).toBe("FULFILLED");
+
+    const live = await portalOrderStatus(order.orderToken);
+    expect(live.access?.state).toBe("ACTIVE");
   });
 
   it("confirms payment from a Snippe status lookup while the guest is waiting", async () => {
@@ -1171,11 +1139,8 @@ describe("Advo TZ domain flows (fake provider + fake controller, simulated)", ()
       PRICE,
       100,
     );
-    // The 90s "take your time" hold is what stands between payment and the
-    // Controller call; ending it is what a guest does by tapping Connect.
-    await drainOutbox(3);
-    await releaseHold();
-    await drainOutbox(2);
+    // Authorization is scheduled immediately; the first Controller call times out.
+    await drainOutbox(5);
     let grant = await prisma.accessGrant.findFirstOrThrow({
       where: { orderId: order.id },
       include: { devices: true },

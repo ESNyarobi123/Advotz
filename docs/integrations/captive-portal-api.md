@@ -188,9 +188,9 @@ token was simply lost. The reseller's designer Copy/Open buttons for its
 - **iOS** has no Custom Tabs equivalent. The connected page remains reachable
   from Wi-Fi settings via `venue-info-url`, but the Captive Network Assistant
   can still close on its own.
-- The `CONNECT_HOLD_MS` hold still applies: a guest who never taps "Connect" is
-  authorized after 90 seconds so they are not left paid-but-offline. On a
-  Custom Tab that is harmless; on the legacy window it is when the page closes.
+- Authorization is scheduled immediately after payment or voucher redemption, so
+  there is no connect hold: the device connects as soon as the Controller call
+  completes. The portal polls once a second while activation is in flight.
 
 ### When the window still closes, the adverts are not lost
 
